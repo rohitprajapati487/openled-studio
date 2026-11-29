@@ -196,7 +196,13 @@ const CUBE_EDGES = [
   [0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3],
   [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]
 ];
-let cubeProjectionCache = null;
+const PYRAMID_VERTICES = [
+  [0, 1.25, 0], [-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]
+];
+const PYRAMID_EDGES = [
+  [0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]
+];
+const wireframeProjectionCaches = new Map();
 
 function glyphPixelScaled(text, gx, gy, scale, spacing) {
   if (gx < 0 || gy < 0) {
@@ -257,18 +263,14 @@ function distanceToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
-function projectedCube(t, cols, rows) {
-  const key = `${Math.floor(t * 1000)}:${cols}:${rows}`;
-  if (cubeProjectionCache && cubeProjectionCache.key === key) {
-    return cubeProjectionCache.points;
-  }
+function rotateProjectVertices(vertices, t) {
   const ay = t * 0.7;
   const ax = t * 0.43;
   const cy = Math.cos(ay);
   const sy = Math.sin(ay);
   const cx = Math.cos(ax);
   const sx = Math.sin(ax);
-  const points = CUBE_VERTICES.map(([x, y, z]) => {
+  return vertices.map(([x, y, z]) => {
     const rx = x * cy - z * sy;
     const rz = x * sy + z * cy;
     const ry = y * cx - rz * sx;
@@ -280,8 +282,41 @@ function projectedCube(t, cols, rows) {
       rz2
     ];
   });
-  cubeProjectionCache = { key, points };
+}
+
+function projectedWireframe(name, vertices, t, cols, rows) {
+  const key = `${name}:${Math.floor(t * 1000)}:${cols}:${rows}`;
+  if (wireframeProjectionCaches.has(key)) {
+    return wireframeProjectionCaches.get(key);
+  }
+  if (wireframeProjectionCaches.size > 120) {
+    wireframeProjectionCaches.clear();
+  }
+  const points = rotateProjectVertices(vertices, t);
+  wireframeProjectionCaches.set(key, points);
   return points;
+}
+
+function wireframeRgb(v, name, vertices, edges, colorOffset = 0) {
+  const cols = Math.max(1, v.cols);
+  const rows = Math.max(1, v.rows);
+  const points = projectedWireframe(name, vertices, v.t, cols, rows);
+  let distance = Infinity;
+  let depth = 0;
+  for (const [start, end] of edges) {
+    const a = points[start];
+    const b = points[end];
+    const current = distanceToSegment(v.x, v.y, a[0], a[1], b[0], b[1]);
+    if (current < distance) {
+      distance = current;
+      depth = (a[2] + b[2]) / 2;
+    }
+  }
+  const width = Math.max(0.045, 1.8 / Math.max(cols, rows));
+  const line = Math.pow(Math.max(0, 1 - distance / width), 1.7);
+  const glow = Math.max(0, 1 - distance / (width * 3)) * 0.18;
+  return palette(v.colors, depth * 0.12 + v.t * 0.04 + colorOffset)
+    .map((part) => part * (line + glow + 0.035));
 }
 
 const EXTRA_EFFECTS = {
@@ -493,25 +528,10 @@ const EXTRA_EFFECTS = {
     return [1, 3, 7];
   },
   CUBE3D(v) {
-    const cols = Math.max(1, v.cols);
-    const rows = Math.max(1, v.rows);
-    const points = projectedCube(v.t, cols, rows);
-    let distance = Infinity;
-    let depth = 0;
-    for (const [start, end] of CUBE_EDGES) {
-      const a = points[start];
-      const b = points[end];
-      const current = distanceToSegment(v.x, v.y, a[0], a[1], b[0], b[1]);
-      if (current < distance) {
-        distance = current;
-        depth = (a[2] + b[2]) / 2;
-      }
-    }
-    const width = Math.max(0.045, 1.8 / Math.max(cols, rows));
-    const line = Math.pow(Math.max(0, 1 - distance / width), 1.7);
-    const glow = Math.max(0, 1 - distance / (width * 3)) * 0.18;
-    return palette(v.colors, depth * 0.12 + v.t * 0.04)
-      .map((part) => part * (line + glow + 0.035));
+    return wireframeRgb(v, "cube", CUBE_VERTICES, CUBE_EDGES);
+  },
+  PYRAMID3D(v) {
+    return wireframeRgb(v, "pyramid", PYRAMID_VERTICES, PYRAMID_EDGES, 0.22);
   },
   TUNNEL3D(v) {
     const dx = (v.x - 0.5) * 2;
@@ -540,6 +560,43 @@ const EXTRA_EFFECTS = {
     const light = clamp(0.2 + 0.8 * (-dx * 0.3 - dy * 0.25 + z * 0.75), 0.15, 1);
     const intensity = Math.min(1, (lonLine + latLine) * light + limb + 0.03);
     return palette(v.colors, longitude / (2 * Math.PI) + latitude * 0.12 + v.t * 0.03)
+      .map((part) => part * intensity);
+  },
+  SPIRAL3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const radius = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const phase = angle * 3 - Math.log(radius + 0.08) * 7 + v.t * 2.4;
+    const arm = Math.pow(Math.abs(Math.sin(phase)), 12);
+    const core = Math.max(0, 1 - radius * 2.4);
+    const intensity = Math.min(1, arm * 0.85 + core * 0.55 + 0.03);
+    return palette(v.colors, phase / (2 * Math.PI) + v.t * 0.04)
+      .map((part) => part * intensity);
+  },
+  RINGS3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const tilt = dy / (0.55 + 0.45 * Math.cos(v.t * 0.8));
+    const radius = Math.hypot(dx, tilt);
+    const z = fract(radius * 2.4 - v.t * 1.1);
+    const ring = Math.pow(Math.max(0, 1 - Math.abs(z - 0.5) * 10), 2);
+    const angle = Math.atan2(tilt, dx);
+    const sweep = Math.pow(Math.abs(Math.sin(angle * 3 + v.t * 1.6)), 18) * 0.35;
+    const intensity = Math.min(1, ring + sweep + 0.03 / (radius + 0.2));
+    return palette(v.colors, radius * 0.55 + v.t * 0.05)
+      .map((part) => part * intensity);
+  },
+  WAVE3D(v) {
+    const x = (v.x - 0.5) * 2;
+    const y = (v.y - 0.5) * 2;
+    const height = Math.sin(x * 5 + v.t * 2.2) * Math.cos(y * 4.5 - v.t * 1.4);
+    const crest = Math.pow(Math.abs(height), 3);
+    const gridX = Math.pow(Math.max(0, 1 - Math.abs(Math.sin(x * 7 + v.t * 0.8)) * 10), 2);
+    const gridY = Math.pow(Math.max(0, 1 - Math.abs(Math.sin(y * 7 - v.t * 0.6)) * 10), 2);
+    const light = clamp(0.35 + height * 0.65, 0.1, 1);
+    const intensity = Math.min(1, 0.05 + crest * 0.75 + Math.max(gridX, gridY) * 0.5 * light);
+    return palette(v.colors, height * 0.25 + v.t * 0.04)
       .map((part) => part * intensity);
   }
 };
