@@ -179,14 +179,14 @@ function glyphColumn(text, gx) {
 const PIXEL_W = 12;
 const PIXEL_H = 8;
 const DEFAULT_PIXEL_PATTERN = [
-  "..##....##..",
-  ".####..####.",
-  "############",
-  "############",
-  ".##########.",
-  "..########..",
-  "...######...",
-  "....####...."
+  "001100001100",
+  "011110011110",
+  "111111111111",
+  "111111111111",
+  "011111111110",
+  "001111111100",
+  "000111111000",
+  "000011110000"
 ].join("");
 const CUBE_VERTICES = [
   [-1, -1, -1], [1, -1, -1], [-1, 1, -1], [1, 1, -1],
@@ -459,18 +459,28 @@ const EXTRA_EFFECTS = {
     const depthSize = v.textDepth || 3;
     const cols = Math.max(1, v.cols);
     const rows = Math.max(1, v.rows);
-    const ax = Math.floor(v.col * PIXEL_W / cols);
-    const ay = rows === 1 ? Math.floor(PIXEL_H / 2) : Math.floor(v.row * PIXEL_H / rows);
+    const travel = cols + PIXEL_W + depthSize + 2;
+    const shift = Math.floor(v.t * 5) % travel;
+    const ax = v.col - shift;
+    const verticalSpace = rows - PIXEL_H;
+    const bob = verticalSpace > 0
+      ? Math.round(Math.sin(v.t * 2) * Math.min(2, Math.floor(verticalSpace / 3)))
+      : 0;
+    const ay = rows === 1
+      ? Math.floor(PIXEL_H / 2)
+      : verticalSpace >= 0
+        ? v.row - Math.floor(verticalSpace / 2) + bob
+        : Math.floor(v.row * PIXEL_H / rows);
     const front = rows === 1 ? pixelColumnAt(pattern, ax) : pixelPatternAt(pattern, ax, ay);
-    const shine = 0.74 + 0.26 * Math.sin(v.t * 3 + ax * 0.4);
+    const shine = 0.74 + 0.26 * Math.sin(v.t * 4 + ax * 0.4);
     if (front) {
-      return palette(v.colors, ax / PIXEL_W + ay / PIXEL_H * 0.3 + v.t * 0.04)
+      return palette(v.colors, ax / PIXEL_W + ay / PIXEL_H * 0.3 + v.t * 0.06)
         .map((part) => part * shine);
     }
     for (let layer = 1; layer <= depthSize; layer++) {
       const sideX = ax + layer;
       const sideY = rows === 1 ? ay : ay + layer;
-      const topY = ay - layer;
+      const topY = rows === 1 ? ay : ay - layer;
       const side = rows === 1 ? pixelColumnAt(pattern, sideX) : pixelPatternAt(pattern, sideX, sideY);
       const top = rows === 1 ? false : pixelPatternAt(pattern, sideX, topY);
       if (side) {
@@ -1298,6 +1308,7 @@ $("layout").addEventListener("change", updateLayoutFields);
 $("effect").addEventListener("change", () => {
   updateEffectFields();
   updateTelemetry();
+  scheduleDesignPreview();
 });
 for (const id of ["leds", "fps", "seconds"]) {
   $(id).addEventListener("input", updateSizeInfo);
@@ -1305,10 +1316,6 @@ for (const id of ["leds", "fps", "seconds"]) {
 }
 let designPreviewTimer = null;
 function scheduleDesignPreview() {
-  const effect = $("effect").value;
-  if (effect !== "TEXT3D" && effect !== "PIXEL3D") {
-    return;
-  }
   clearTimeout(designPreviewTimer);
   designPreviewTimer = setTimeout(startPreview, 400);
 }
