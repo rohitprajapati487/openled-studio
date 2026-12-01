@@ -24,10 +24,10 @@
   <meta name="twitter:image" content="https://rohitprajapati487.github.io/openled-studio/icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest?v=42">
+  <link rel="manifest" href="manifest.webmanifest?v=43">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=42">
+  <link rel="stylesheet" href="styles.css?v=43">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -60,7 +60,7 @@
             <h1>OpenLED <em>Studio</em></h1>
           </div>
         </div>
-        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.35</span>
+        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.36</span>
       </div>
       <p class="tagline">Build a program on your phone and send it to the controller over USB.</p>
       <div class="chips" aria-label="App features">
@@ -111,48 +111,7 @@
         <p id="sizeInfo" class="note">Estimated program size: 0 B. Maximum 1024 LEDs, with Grid up to 64 × 64.</p>
         <label>Effect
           <select id="effect">
-            <option value="STATIC">Static</option>
-            <option value="RAINBOW" selected>Rainbow</option>
-            <option value="CHASE">Chase</option>
-            <option value="BREATHE">Breathe</option>
-            <option value="WIPE">Color Wipe</option>
-            <option value="SPARKLE">Sparkle</option>
-            <option value="WAVE">Wave</option>
-            <option value="METEOR">Meteor</option>
-            <option value="FIRE">Fire</option>
-            <option value="PLASMA">Plasma</option>
-            <option value="RIPPLE">Ripple</option>
-            <option value="SCANNER">Scanner</option>
-            <option value="KALEIDO">Kaleido</option>
-            <option value="MATRIX">Matrix</option>
-            <option value="AURORA">Aurora</option>
-            <option value="LAVA">Lava</option>
-            <option value="STROBE">Strobe</option>
-            <option value="SPIRAL">Spiral</option>
-            <option value="SNOW">Snow</option>
-            <option value="CIRCUIT">Circuit</option>
-            <option value="SUNRISE">Sunrise</option>
-            <option value="THUNDER">Thunder</option>
-            <option value="NEON">Neon</option>
-            <option value="BOUNCE">Bounce</option>
-            <option value="COMET">Comet</option>
-            <option value="WATER">Water</option>
-            <option value="SMOKE">Smoke</option>
-            <option value="RADAR">Radar</option>
-            <option value="GRIDWAVE">Gridwave</option>
-            <option value="LASER">Laser</option>
-            <option value="CLOCK">Clock</option>
-            <option value="HEARTBEAT">Heartbeat</option>
-            <option value="WIND">Wind</option>
-            <option value="VOLCANO">Volcano</option>
-            <option value="BUBBLES">Bubbles</option>
-            <option value="CHECKER">Checker</option>
-            <option value="ZOOM">Zoom</option>
-            <option value="DNA">DNA</option>
-            <option value="FLAG">Flag</option>
-            <option value="GALAXY">Galaxy</option>
-            <option value="TRAFFIC">Traffic</option>
-            <option value="TEXT3D">3D Name (running text)</option>
+            <option value="TEXT3D" selected>3D Name (running text)</option>
             <option value="PIXEL3D">3D Pixel Art (draw your own)</option>
             <option value="CUBE3D">3D Cube (rotating)</option>
             <option value="TUNNEL3D">3D Tunnel (moving)</option>
@@ -161,7 +120,6 @@
             <option value="SPIRAL3D">3D Spiral (swirling)</option>
             <option value="RINGS3D">3D Rings (portal)</option>
             <option value="WAVE3D">3D Wave (surface)</option>
-            <option value="CUSTOM">Custom (your own effect)</option>
           </select>
         </label>
         <label id="textField" class="hidden">3D Name / Text
@@ -246,16 +204,6 @@
             </label>
           </div>
         </div>
-        <label id="customField" class="hidden">Custom formula
-          <textarea id="customCode" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off">palette([a,b,c,d,e,f,g,h], x + y*0.35 - t*0.12)</textarea>
-        </label>
-        <div id="customPresets" class="hidden preset-row">
-          <button type="button" data-preset="0">Rainbow</button>
-          <button type="button" data-preset="1">Pulse</button>
-          <button type="button" data-preset="2">Spark</button>
-          <button type="button" data-preset="3">DIY</button>
-        </div>
-        <p id="customHint" class="hidden note">Variables: i, x, y, n, t, frame, fps, a, b, c, d, e, f, g, h. Helpers: sin, cos, abs, min, max, floor, sqrt, mix(a,b,v), palette(colors,p), hsv(h,s,v), random(). Output [r,g,b] or a 0-255 number.</p>
       </div>
 
       <div class="slider-row">
@@ -299,6 +247,6 @@
       <p class="note">Every RGB controller uses a different format. This app exports a universal raw-RGB (.bin) and a readable (.json) program; your controller needs a small parser for that format.</p>
     </section>
   </main>
-  <script src="app.js?v=42"></script>
+  <script src="app.js?v=43"></script>
 </body>
 </html>

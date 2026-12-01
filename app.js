@@ -32,13 +32,6 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const CUSTOM_PRESETS = [
-  "palette([a,b,c,d,e,f,g,h], x + y*0.35 - t*0.12)",
-  "mix(b, f, 0.5+0.5*sin(t*3 + x*4))",
-  "random() < 0.08 ? h : mix(e, g, 0.25)",
-  "[255*abs(sin(t*2)), 255*abs(cos(x*6)), 255*abs(sin(y*5+t))]"
-];
-
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -320,129 +313,6 @@ function wireframeRgb(v, name, vertices, edges, colorOffset = 0) {
 }
 
 const EXTRA_EFFECTS = {
-  BOUNCE(v) {
-    const p = fract(v.t * 0.35);
-    const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-    const glow = Math.max(0, 1 - Math.abs(v.x - tri) * 10);
-    return v.colors[0].map((part, k) =>
-      mix(4, part, glow) * (0.6 + 0.4 * Math.abs(Math.sin(v.t * 3 + k)))
-    );
-  },
-  COMET(v) {
-    const cx = fract(v.t * 0.25);
-    const cy = fract(v.t * 0.17);
-    const d = Math.sqrt(Math.pow(v.x - cx, 2) + Math.pow(v.y - cy, 2));
-    const trail = Math.max(0, 1 - d * 7);
-    return palette(v.colors, v.x + v.y + v.t * 0.02).map((part) => part * trail * trail);
-  },
-  WATER(v) {
-    const a = Math.sin(v.x * 12 + v.t * 2);
-    const b = Math.sin(v.y * 10 - v.t * 1.7);
-    const c = Math.sin((v.x + v.y) * 15 + v.t * 3);
-    const value = clamp(0.5 + 0.2 * (a + b + c), 0, 1);
-    return palette(v.colors, value * 0.6 + v.t * 0.03);
-  },
-  SMOKE(v) {
-    const n = noise(Math.floor(v.x * 7) + Math.floor(v.t * 1.2), Math.floor(v.y * 7));
-    const drift = noise(Math.floor(v.x * 11) - Math.floor(v.t * 0.6), Math.floor(v.y * 11));
-    const value = clamp((n + drift) * 0.45, 0, 1);
-    return v.colors[6].map((part, k) => mix(part, v.colors[0][k], value) * value);
-  },
-  RADAR(v) {
-    const angle = Math.atan2(v.y - 0.5, v.x - 0.5);
-    const sweep = fract(angle / (2 * Math.PI) + 1 + v.t * 0.2);
-    const beam = Math.max(0, 1 - sweep * 8);
-    const ring = 0.5 + 0.5 * Math.sin(
-      Math.sqrt(Math.pow(v.x - 0.5, 2) + Math.pow(v.y - 0.5, 2)) * 30 - v.t * 4
-    );
-    return v.colors[4].map((part) => mix(4, part, beam) * ring);
-  },
-  GRIDWAVE(v) {
-    const gx = Math.abs(Math.sin(v.x * Math.PI * 6));
-    const gy = Math.abs(Math.sin(v.y * Math.PI * 4));
-    const flicker = Math.pow(Math.sin(v.t * 3 + v.i * 0.1), 2);
-    const value = clamp(Math.max(gx, gy) * 0.7 + flicker * 0.3, 0, 1);
-    return palette(v.colors, v.x + v.y * 0.5 + v.t * 0.05).map((part) => part * value);
-  },
-  LASER(v) {
-    const d1 = Math.abs(v.y - (0.5 + 0.4 * Math.sin(v.t * 1.3)));
-    const d2 = Math.abs(v.x - (0.5 + 0.4 * Math.cos(v.t * 1.1)));
-    const beam = Math.max(0, 1 - Math.min(d1, d2) * 18);
-    return palette(v.colors, v.t * 0.08).map((part) => part * beam);
-  },
-  CLOCK(v) {
-    const angle = Math.atan2(v.y - 0.5, v.x - 0.5);
-    const hour = Math.pow(Math.abs(Math.sin(angle * 6 - v.t * 0.8)), 20);
-    const minute = Math.pow(Math.abs(Math.sin(angle * 12 - v.t * 2.4)), 30);
-    return palette(v.colors, angle / (2 * Math.PI) + v.t * 0.02)
-      .map((part) => part * Math.min(1, hour + minute));
-  },
-  HEARTBEAT(v) {
-    const phase = fract(v.t * 1.2);
-    const beat = phase < 0.08 ? 1 : phase < 0.16 ? 0.35 : phase < 0.28 ? 0.8 : 0.04;
-    const pulse = beat * (0.6 + 0.4 * Math.abs(Math.sin(v.x * 8)));
-    return v.colors[0].map((part) => mix(3, part, pulse));
-  },
-  WIND(v) {
-    const streak = Math.sin(v.y * 20 + Math.sin(v.x * 6 + v.t * 2) * 3 + v.t * 5);
-    const value = Math.pow(0.5 + 0.5 * streak, 4);
-    return palette(v.colors, v.x * 0.6 + v.t * 0.04).map((part) => part * value);
-  },
-  VOLCANO(v) {
-    const dy = 1 - v.y;
-    const spread = 0.1 + dy * 0.45;
-    const inside = Math.max(0, 1 - Math.abs(v.x - 0.5) / spread);
-    const erupt = noise(Math.floor(v.x * 18), Math.floor(v.t * 8));
-    const value = inside * (0.3 + erupt * 0.7) * Math.pow(dy, 1.5);
-    return palette(v.colors, dy * 0.6 + erupt * 0.2).map((part) => part * value);
-  },
-  BUBBLES(v) {
-    const column = Math.floor(v.x * 8);
-    const rise = fract(v.t * (0.15 + noise(column, 5) * 0.35) + noise(column, 9));
-    const delta = Math.abs(v.y - (1 - rise));
-    const bubble = Math.max(0, 1 - Math.min(delta, 1 - delta) * 18);
-    return v.colors[7].map((part) => part * bubble);
-  },
-  CHECKER(v) {
-    const size = 8;
-    const cell = (Math.floor(v.x * size) + Math.floor(v.y * size) + Math.floor(v.t * 3)) % 2;
-    return cell === 0 ? v.colors[0] : v.colors[5].map((part) => part * 0.18);
-  },
-  ZOOM(v) {
-    const d = Math.sqrt(Math.pow(v.x - 0.5, 2) + Math.pow(v.y - 0.5, 2));
-    const ring = Math.max(0, 1 - Math.abs(fract(d * 3 - v.t * 0.5) - 0.5) * 10);
-    return palette(v.colors, d + v.t * 0.04).map((part) => part * ring);
-  },
-  DNA(v) {
-    const strand = Math.sin(v.y * 10 + v.t * 2);
-    const first = Math.max(0, 1 - Math.abs(v.x - (0.5 + 0.3 * strand)) * 12);
-    const second = Math.max(0, 1 - Math.abs(v.x - (0.5 - 0.3 * strand)) * 12);
-    return v.colors[0].map((part, k) => Math.max(part * first, v.colors[6][k] * second));
-  },
-  FLAG(v) {
-    const band = Math.floor(fract(v.x + v.t * 0.1) * v.colors.length);
-    const shade = 0.7 + 0.3 * Math.abs(Math.sin(v.y * 8 + v.t));
-    return v.colors[band].map((part) => part * shade);
-  },
-  GALAXY(v) {
-    const dx = v.x - 0.5;
-    const dy = v.y - 0.5;
-    const radius = Math.sqrt(dx * dx + dy * dy);
-    const angle = Math.atan2(dy, dx);
-    const arms = Math.pow(0.5 + 0.5 * Math.sin(
-      angle * 3 - Math.log(radius + 0.05) * 8 + v.t * 0.8
-    ), 4);
-    const core = Math.max(0, 1 - radius * 3);
-    return palette(v.colors, radius * 0.7 + v.t * 0.03)
-      .map((part) => part * Math.min(1, arms * 0.7 + core));
-  },
-  TRAFFIC(v) {
-    const lane = Math.floor(v.y * 4);
-    const pos = fract(v.t * (0.2 + lane * 0.05) + lane * 0.2);
-    const delta = Math.abs(v.x - pos);
-    const glow = Math.max(0, 1 - Math.min(delta, 1 - delta) * 16);
-    return v.colors[4].map((part) => mix(3, part, glow) * (lane % 2 ? 0.8 : 1));
-  },
   TEXT3D(v) {
     const text = v.text || "OPENLED";
     const scale = v.textScale || 1;
@@ -601,48 +471,6 @@ const EXTRA_EFFECTS = {
   }
 };
 
-function compileCustom(code) {
-  const source = String(code || "").trim();
-  if (!source) {
-    throw new Error("Custom formula is empty");
-  }
-  const body = source.includes("return") ? source : `return (${source});`;
-  try {
-    return new Function(
-      "i", "x", "y", "n", "t", "frame", "fps",
-      "a", "b", "c", "d", "e", "f", "g", "h",
-      "sin", "cos", "abs", "min", "max", "floor", "sqrt",
-      "mix", "palette", "hsv", "random", "PI",
-      `"use strict"; ${body}`
-    );
-  } catch (error) {
-    throw new Error("Custom formula syntax error: " + error.message);
-  }
-}
-
-function runCustom(compiled, args) {
-  let value;
-  try {
-    value = compiled(
-      args.i, args.x, args.y, args.n, args.t, args.frame, args.fps,
-      args.a, args.b, args.c, args.d, args.e, args.f, args.g, args.h,
-      Math.sin, Math.cos, Math.abs, Math.min, Math.max, Math.floor, Math.sqrt,
-      mixAny, palette, hsvToRgb, args.random, Math.PI
-    );
-  } catch (error) {
-    throw new Error("Custom formula runtime error: " + error.message);
-  }
-  if (Array.isArray(value)) {
-    return [
-      clampByte(Number(value[0]) || 0),
-      clampByte(Number(value[1]) || 0),
-      clampByte(Number(value[2]) || 0)
-    ];
-  }
-  const grey = clampByte(Number(value) || 0);
-  return [grey, grey, grey];
-}
-
 function mulberry32(seed) {
   let state = seed >>> 0;
   return function random() {
@@ -730,7 +558,6 @@ function readConfig() {
     textOffsetX: Number($("textOffsetX").value),
     textOffsetY: Number($("textOffsetY").value),
     pixelPattern: readPixelPattern(),
-    customCode: $("customCode").value,
     speed: Number($("speed").value) / 100,
     brightness: Number($("brightness").value)
   };
@@ -760,7 +587,6 @@ function generateFrames(config, maxFrames = Infinity) {
     config.colorH
   ];
   const level = config.brightness;
-  const custom = config.effect === "CUSTOM" ? compileCustom(config.customCode) : null;
 
   for (let frame = 0; frame < frameTotal; frame++) {
     const t = (frame / rate) * config.speed;
@@ -771,158 +597,7 @@ function generateFrames(config, maxFrames = Infinity) {
         : point.col / Math.max(1, config.cols - 1);
       const y = config.layout === "LINE" ? 0 : point.row / Math.max(1, config.rows - 1);
       let rgb;
-      if (config.effect === "CUSTOM") {
-        rgb = runCustom(custom, {
-          i,
-          x,
-          y,
-          n: count,
-          t,
-          frame,
-          fps: rate,
-          a: paletteColors[0],
-          b: paletteColors[1],
-          c: paletteColors[2],
-          d: paletteColors[3],
-          e: paletteColors[4],
-          f: paletteColors[5],
-          g: paletteColors[6],
-          h: paletteColors[7],
-          random
-        });
-      } else if (config.effect === "STATIC") {
-        rgb = a;
-      } else if (config.effect === "RAINBOW") {
-        rgb = palette(paletteColors, x * 0.65 + y * 0.35 + t * 0.1);
-      } else if (config.effect === "CHASE") {
-        const head = Math.floor(t * 14) % count;
-        const diff = Math.min(Math.abs(i - head), count - Math.abs(i - head));
-        const value = Math.max(0, 1 - diff / 7);
-        const base = palette(paletteColors, i / count + t * 0.08);
-        rgb = base.map((part) => mix(8, part, value));
-      } else if (config.effect === "BREATHE") {
-        const value = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI);
-        rgb = palette(paletteColors, t * 0.06).map((part) => part * value);
-      } else if (config.effect === "WIPE") {
-        const cycle = (t * 0.5) % 2;
-        const progress = cycle < 1 ? cycle : 2 - cycle;
-        const color = paletteColors[Math.floor(t * 0.5) % paletteColors.length];
-        const lit = x <= progress;
-        rgb = lit ? color : [0, 0, 0];
-      } else if (config.effect === "SPARKLE") {
-        const pulse = Math.sin(t * 3);
-        const chance = 0.04 + 0.14 * pulse * pulse;
-        const lit = random() < chance;
-        const color = paletteColors[Math.floor(random() * paletteColors.length)];
-        rgb = lit ? color : color.map((part) => part / 8);
-      } else if (config.effect === "METEOR") {
-        const head = (t * 18) % (count + 24) - 12;
-        const diff = Math.abs(i - head);
-        const glow = Math.max(0, 1 - diff / 14);
-        rgb = palette(paletteColors, i / Math.max(1, count - 1) + t * 0.05)
-          .map((part) => mix(4, part, glow * glow));
-      } else if (config.effect === "FIRE") {
-        const flicker = noise(i * 0.31, Math.floor(t * 10));
-        const wave = 0.5 + 0.5 * Math.sin(t * 7 + i * 0.43);
-        const heat = clamp(0.15 + flicker * 0.55 + wave * 0.3 - y * 0.25, 0, 1);
-        rgb = palette(paletteColors, heat * 0.6)
-          .map((part, channel) => part * heat * (channel === 0 ? 1 : 0.82));
-      } else if (config.effect === "PLASMA") {
-        const v = 0.5
-          + 0.25 * Math.sin(x * 8 + t * 2)
-          + 0.25 * Math.sin(y * 7 - t * 1.5)
-          + 0.25 * Math.sin((x + y) * 6 + t);
-        rgb = palette(paletteColors, clamp(v, 0, 1) * 0.7 + t * 0.04);
-      } else if (config.effect === "RIPPLE") {
-        const dx = x - 0.5;
-        const dy = y - 0.5;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        const wave = 0.5 + 0.5 * Math.sin(dist * 28 - t * 6);
-        rgb = palette(paletteColors, dist * 0.9 + t * 0.04).map((part) => part * wave * wave);
-      } else if (config.effect === "SCANNER") {
-        const scan = fract(t * 0.35);
-        let behind = scan - x;
-        if (behind < 0) {
-          behind += 1;
-        }
-        const beam = Math.max(0, 1 - behind * 9);
-        rgb = palette(paletteColors, scan + t * 0.02).map((part) => mix(4, part, beam));
-      } else if (config.effect === "KALEIDO") {
-        const kx = Math.abs(fract(x * 2) * 2 - 1);
-        const ky = Math.abs(fract(y * 2) * 2 - 1);
-        const v = 0.5 + 0.5 * Math.sin((kx + ky) * 7 + t * 3);
-        rgb = palette(paletteColors, kx * 0.4 + ky * 0.35 + t * 0.08).map((part) => part * v);
-      } else if (config.effect === "MATRIX") {
-        const drop = fract(t * 0.35 + noise(Math.floor(x * 12), 3));
-        const trail = Math.max(0, 1 - Math.abs(drop - y) * 9);
-        const flicker = 0.6 + noise(i, Math.floor(t * 12)) * 0.4;
-        rgb = paletteColors[4].map(
-          (part, channel) => part * trail * flicker * (channel === 0 ? 0.25 : 1)
-        );
-      } else if (config.effect === "AURORA") {
-        const curtain = 0.5 + 0.5 * Math.sin(
-          x * 5 + Math.sin(y * 4 + t) * 1.5 + t * 0.8
-        );
-        rgb = palette(paletteColors, y * 0.35 + t * 0.05)
-          .map((part) => part * Math.pow(curtain, 3));
-      } else if (config.effect === "LAVA") {
-        const blob = noise(
-          Math.floor(x * 5) + Math.floor(t * 0.7),
-          Math.floor(y * 5) - Math.floor(t * 0.4)
-        );
-        const detail = noise(
-          Math.floor(x * 9) - Math.floor(t * 0.5),
-          Math.floor(y * 9)
-        );
-        const heat = clamp((blob + detail) * 0.65, 0, 1);
-        rgb = palette(paletteColors, heat * 0.7).map((part) => part * heat);
-      } else if (config.effect === "STROBE") {
-        const beat = fract(t * 3);
-        const flash = beat < 0.12 ? 1 : beat < 0.3 ? 0.35 : 0.06;
-        const color = paletteColors[Math.floor(t * 3) % paletteColors.length];
-        rgb = color.map((part) => part * flash);
-      } else if (config.effect === "SPIRAL") {
-        const dx = x - 0.5;
-        const dy = y - 0.5;
-        const radius = Math.sqrt(dx * dx + dy * dy);
-        const angle = Math.atan2(dy, dx);
-        const spiral = 0.5 + 0.5 * Math.sin(angle * 4 - radius * 18 + t * 3);
-        rgb = palette(paletteColors, radius * 0.8 + t * 0.06)
-          .map((part) => part * spiral * spiral);
-      } else if (config.effect === "SNOW") {
-        const column = Math.floor(x * 10);
-        const speed = 0.25 + noise(column, 7) * 0.5;
-        const yPos = fract(t * speed + noise(column, 2));
-        const delta = Math.abs(y - yPos);
-        const flake = Math.max(0, 1 - Math.min(delta, 1 - delta) * 22);
-        rgb = paletteColors[7].map((part) => mix(part, 255, 0.65) * flake);
-      } else if (config.effect === "CIRCUIT") {
-        const row = Math.floor(y * 6);
-        const track = fract(x * 6 + (row % 2 ? t * 0.35 : -t * 0.35));
-        const pulse = Math.max(0, 1 - track * 10);
-        rgb = paletteColors[6].map((part, channel) =>
-          mix(part * 0.12, paletteColors[4][channel], pulse)
-        );
-      } else if (config.effect === "SUNRISE") {
-        const sunX = 0.5 + 0.25 * Math.sin(t * 0.3);
-        const distance = Math.sqrt(
-          Math.pow(x - sunX, 2) + Math.pow(y - 0.75, 2)
-        );
-        const glow = Math.max(0, 1 - distance * 2.2);
-        const gradient = clamp(1 - y, 0, 1);
-        rgb = palette(paletteColors, gradient * 0.6)
-          .map((part) => part * (0.15 + gradient * 0.5 + glow * 0.7));
-      } else if (config.effect === "THUNDER") {
-        const cell = Math.floor(t * 2);
-        const strike = noise(cell, 11);
-        const flash = strike > 0.7 ? 0.5 + 0.5 * Math.pow(fract(t * 10), 2) : 0.05;
-        const color = paletteColors[Math.floor(strike * paletteColors.length) % paletteColors.length];
-        rgb = color.map((part) => part * flash);
-      } else if (config.effect === "NEON") {
-        const line = Math.abs(Math.sin((x + y) * 6 - t * 2));
-        const glow = Math.pow(line, 12) + 0.2 * Math.pow(line, 3);
-        rgb = palette(paletteColors, x * 0.5 + t * 0.05).map((part) => part * glow);
-      } else if (EXTRA_EFFECTS[config.effect]) {
+      if (EXTRA_EFFECTS[config.effect]) {
         rgb = EXTRA_EFFECTS[config.effect]({
           i,
           x,
@@ -1140,7 +815,6 @@ function buildJson(config, frames) {
           textDepth: config.textDepth
         }
       : {}),
-    ...(config.customCode ? { customCode: config.customCode } : {}),
     frameOrder: "RGB",
     framesBase64: toBase64(frames)
   }, null, 2);
@@ -1202,13 +876,9 @@ function updateLayoutFields() {
 
 function updateEffectFields() {
   const effect = $("effect").value;
-  const custom = effect === "CUSTOM";
   const text = effect === "TEXT3D";
   const pixel = effect === "PIXEL3D";
   const design3d = text || pixel;
-  for (const id of ["customField", "customPresets", "customHint"]) {
-    $(id).classList.toggle("hidden", !custom);
-  }
   for (const id of [
     "textField",
     "textDirField",
@@ -1326,13 +996,6 @@ for (const letter of SWATCH_LETTERS) {
   $(`color${letter}`).addEventListener("change", syncColorSwatches);
 }
 syncColorSwatches();
-
-document.querySelectorAll("[data-preset]").forEach((button) => {
-  button.addEventListener("click", () => {
-    $("customCode").value = CUSTOM_PRESETS[Number(button.dataset.preset)];
-    $("status").textContent = "Formula preset loaded.";
-  });
-});
 
 function updateTelemetry() {
   const leds = Math.max(0, Number($("leds").value) || 0);
