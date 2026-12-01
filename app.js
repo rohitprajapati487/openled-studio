@@ -195,6 +195,41 @@ const PYRAMID_VERTICES = [
 const PYRAMID_EDGES = [
   [0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]
 ];
+const PRISM_VERTICES = [
+  [-1, -1, -1], [1, -1, -1], [0, 1, -1],
+  [-1, -1, 1], [1, -1, 1], [0, 1, 1]
+];
+const PRISM_EDGES = [
+  [0, 1], [1, 2], [2, 0], [3, 4], [4, 5], [5, 3],
+  [0, 3], [1, 4], [2, 5]
+];
+const STAR_VERTICES = [
+  [0, 1.3, 0], [0, -1.3, 0], [1.2, 0, 0], [-1.2, 0, 0],
+  [0, 0, 1.2], [0, 0, -1.2]
+];
+const STAR_EDGES = [
+  [0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5],
+  [2, 4], [4, 3], [3, 5], [5, 2]
+];
+const HELIX_STEPS = 14;
+const HELIX_VERTICES = [];
+const HELIX_EDGES = [];
+for (let strand = 0; strand < 2; strand++) {
+  for (let step = 0; step < HELIX_STEPS; step++) {
+    const angle = step * 0.85 + strand * Math.PI;
+    const y = -1.2 + (2.4 * step) / (HELIX_STEPS - 1);
+    HELIX_VERTICES.push([0.75 * Math.cos(angle), y, 0.75 * Math.sin(angle)]);
+  }
+}
+for (let strand = 0; strand < 2; strand++) {
+  const base = strand * HELIX_STEPS;
+  for (let step = 0; step < HELIX_STEPS - 1; step++) {
+    HELIX_EDGES.push([base + step, base + step + 1]);
+  }
+}
+for (let step = 0; step < HELIX_STEPS; step += 2) {
+  HELIX_EDGES.push([step, HELIX_STEPS + step]);
+}
 const wireframeProjectionCaches = new Map();
 
 function glyphPixelScaled(text, gx, gy, scale, spacing) {
@@ -467,6 +502,31 @@ const EXTRA_EFFECTS = {
     const light = clamp(0.35 + height * 0.65, 0.1, 1);
     const intensity = Math.min(1, 0.05 + crest * 0.75 + Math.max(gridX, gridY) * 0.5 * light);
     return palette(v.colors, height * 0.25 + v.t * 0.04)
+      .map((part) => part * intensity);
+  },
+  PRISM3D(v) {
+    return wireframeRgb(v, "prism", PRISM_VERTICES, PRISM_EDGES, 0.42);
+  },
+  HELIX3D(v) {
+    return wireframeRgb(v, "helix", HELIX_VERTICES, HELIX_EDGES, 0.78);
+  },
+  STAR3D(v) {
+    return wireframeRgb(v, "star", STAR_VERTICES, STAR_EDGES, 0.6);
+  },
+  ORBIT3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const tilt = 0.42 + 0.18 * Math.sin(v.t * 0.7);
+    const depth = dy / tilt;
+    const radius = Math.hypot(dx, depth);
+    const angle = Math.atan2(depth, dx);
+    const ring = Math.pow(Math.max(0, 1 - Math.abs(radius - 0.78) * 13), 2);
+    const inner = Math.pow(Math.max(0, 1 - Math.abs(radius - 0.34) * 16), 2);
+    const comet = Math.pow(Math.max(0, Math.cos(angle - v.t * 2.1)), 26);
+    const core = Math.max(0, 1 - radius * 2.6);
+    const shading = clamp(0.45 + depth * 0.35, 0.2, 1);
+    const intensity = Math.min(1, (ring * 0.55 + inner * 0.35) * shading + comet * 0.9 + core * 0.4 + 0.02);
+    return palette(v.colors, angle / (Math.PI * 2) + radius * 0.3 + v.t * 0.05)
       .map((part) => part * intensity);
   }
 };
