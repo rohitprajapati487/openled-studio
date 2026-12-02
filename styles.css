@@ -761,6 +761,50 @@ button.primary {
   display: none;
 }
 
+.sequence-list {
+  display: grid;
+  gap: 8px;
+}
+
+.sequence-row {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(13, 18, 28, 0.82);
+}
+
+.sequence-row-main {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 78px;
+  gap: 8px;
+  align-items: center;
+}
+
+.sequence-index {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.sequence-row input[type="number"] {
+  width: 100%;
+  min-height: 38px;
+}
+
+.sequence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sequence-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
 .note {
   margin-top: 12px;
   padding: 11px 12px;

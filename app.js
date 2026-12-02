@@ -926,29 +926,37 @@ function stopPreview() {
   }
 }
 
-function startPreview() {
+function runPreviewFrames(frames, config, label) {
   stopPreview();
+  currentFrames = frames;
+  currentLeds = config.leds;
+  currentLayout = config.layout;
+  currentCols = config.cols;
+  currentRows = config.rows;
+  canvas.height = currentLayout === "LINE" ? 260 : 360;
+  currentFrameCount = currentFrames.length / (currentLeds * 3);
+  currentIndex = 0;
+  drawFrame(currentFrames.subarray(0, currentLeds * 3));
+  $("previewInfo").textContent = label;
+  $("status").textContent = "Preview is running with a short loop.";
+  const interval = Math.max(16, Math.round(1000 / config.fps));
+  timer = setInterval(() => {
+    const start = currentIndex * currentLeds * 3;
+    drawFrame(currentFrames.subarray(start, start + currentLeds * 3));
+    currentIndex = (currentIndex + 1) % Math.max(1, currentFrameCount);
+    $("frameInfo").textContent = `${currentIndex + 1} / ${currentFrameCount}`;
+  }, interval);
+}
+
+function startPreview() {
   try {
     const config = readConfig();
-    currentFrames = generateFrames(config, PREVIEW_FRAMES);
-    currentLeds = config.leds;
-    currentLayout = config.layout;
-    currentCols = config.cols;
-    currentRows = config.rows;
-    canvas.height = currentLayout === "LINE" ? 260 : 360;
-    currentFrameCount = currentFrames.length / (currentLeds * 3);
-    currentIndex = 0;
-    drawFrame(currentFrames.subarray(0, currentLeds * 3));
-    $("previewInfo").textContent = `${config.effect} • ${config.layout} • ${config.leds.toLocaleString()} LED • ${config.fps} FPS • short loop`;
-    $("status").textContent = "Preview is running with a short loop.";
-
-    const interval = Math.max(16, Math.round(1000 / config.fps));
-    timer = setInterval(() => {
-      const start = currentIndex * currentLeds * 3;
-      drawFrame(currentFrames.subarray(start, start + currentLeds * 3));
-      currentIndex = (currentIndex + 1) % Math.max(1, currentFrameCount);
-      $("frameInfo").textContent = `${currentIndex + 1} / ${currentFrameCount}`;
-    }, interval);
+    const frames = generateFrames(config, PREVIEW_FRAMES);
+    runPreviewFrames(
+      frames,
+      config,
+      `${config.effect} • ${config.layout} • ${config.leds.toLocaleString()} LED • ${config.fps} FPS • short loop`
+    );
   } catch (error) {
     $("status").textContent = error.message;
   }
@@ -1045,6 +1053,303 @@ function buildJson(config, frames) {
   }, null, 2);
 }
 
+const sequence = [];
+const MAX_SEQUENCE_CLIPS = 32;
+
+function cloneConfig(config) {
+  return JSON.parse(JSON.stringify(config));
+}
+
+function sequenceSeconds(clips) {
+  return clips.reduce((total, clip) => total + clip.config.seconds, 0);
+}
+
+function colorHex(color) {
+  return `#${color.map((part) => part.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+
+function sequenceBaseConfig(clips) {
+  if (!clips.length) {
+    throw new Error("Sequence is empty. Add at least one clip.");
+  }
+  const base = clips[0].config;
+  for (const clip of clips) {
+    const config = clip.config;
+    if (
+      config.leds !== base.leds ||
+      config.layout !== base.layout ||
+      config.cols !== base.cols ||
+      config.rows !== base.rows ||
+      config.fps !== base.fps
+    ) {
+      throw new Error("All clips must use the same LEDs, layout, columns, rows and FPS.");
+    }
+    if (config.effect === "CUSTOM3D" && (!Array.isArray(config.customEdges) || !config.customEdges.length)) {
+      const raw = config.customModel || CUSTOM3D_DEFAULT;
+      const parsed = parseCustom3dModel(raw);
+      config.customModel = raw;
+      config.customVertices = parsed.vertices;
+      config.customEdges = parsed.edges;
+    }
+  }
+  return { ...base, effect: "LEDSEQ3D", seconds: sequenceSeconds(clips) };
+}
+
+function buildSequenceFrames(clips, maxFrames = Infinity) {
+  const base = sequenceBaseConfig(clips);
+  let totalBytes = 0;
+  for (const clip of clips) {
+    totalBytes += clip.config.fps * clip.config.seconds * clip.config.leds * 3;
+  }
+  if (!Number.isFinite(maxFrames) && totalBytes > MAX_PROGRAM_BYTES) {
+    throw new Error(
+      `Program too large (${formatBytes(totalBytes)}). Shorten clips or reduce LEDs/FPS.`
+    );
+  }
+  const perClip = Number.isFinite(maxFrames)
+    ? Math.max(1, Math.floor(maxFrames / clips.length))
+    : Infinity;
+  const chunks = [];
+  let length = 0;
+  for (const clip of clips) {
+    const frames = generateFrames(clip.config, perClip);
+    chunks.push(frames);
+    length += frames.length;
+  }
+  const output = new Uint8Array(length);
+  let offset = 0;
+  for (const frames of chunks) {
+    output.set(frames, offset);
+    offset += frames.length;
+  }
+  return output;
+}
+
+function clipExportInfo(clip, startFrame) {
+  const config = clip.config;
+  return {
+    effect: config.effect,
+    seconds: config.seconds,
+    fps: config.fps,
+    speed: config.speed,
+    brightness: config.brightness,
+    startFrame,
+    frameCount: config.fps * config.seconds,
+    ...(config.effect === "TEXT3D"
+      ? {
+          text: config.text,
+          textDir: config.textDir,
+          textDepth: config.textDepth,
+          textScale: config.textScale,
+          textSpacing: config.textSpacing,
+          textOffsetX: config.textOffsetX,
+          textOffsetY: config.textOffsetY
+        }
+      : {}),
+    ...(config.effect === "PIXEL3D"
+      ? { pixelPattern: config.pixelPattern, textDepth: config.textDepth }
+      : {}),
+    ...(config.effect === "CUSTOM3D" ? { customModel: config.customModel } : {})
+  };
+}
+
+function buildSequenceJson(clips, frames) {
+  const base = sequenceBaseConfig(clips);
+  const frameBytes = base.leds * 3;
+  let startFrame = 0;
+  const clipInfo = clips.map((clip) => {
+    const info = clipExportInfo(clip, startFrame);
+    startFrame += clip.config.fps * clip.config.seconds;
+    return info;
+  });
+  return JSON.stringify({
+    format: "openled-1",
+    effect: "LEDSEQ3D",
+    layout: base.layout,
+    cols: base.cols,
+    rows: base.rows,
+    leds: base.leds,
+    fps: base.fps,
+    seconds: sequenceSeconds(clips),
+    frameCount: frames.length / frameBytes,
+    colorA: colorHex(base.colorA),
+    colorB: colorHex(base.colorB),
+    colorC: colorHex(base.colorC),
+    colorD: colorHex(base.colorD),
+    colorE: colorHex(base.colorE),
+    colorF: colorHex(base.colorF),
+    colorG: colorHex(base.colorG),
+    colorH: colorHex(base.colorH),
+    clips: clipInfo,
+    frameOrder: "RGB",
+    framesBase64: toBase64(frames)
+  }, null, 2);
+}
+
+function appendEffectOptions(select) {
+  const source = $("effect");
+  const options = Array.from(source.options || source.children || []);
+  for (const option of options) {
+    const copy = document.createElement("option");
+    copy.value = option.value;
+    copy.textContent = option.textContent || option.text || "";
+    select.appendChild(copy);
+  }
+}
+
+function makeSequenceButton(label, title, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.title = title;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function updateSequenceInfo() {
+  const total = sequenceSeconds(sequence);
+  $("sequenceInfo").textContent = `${sequence.length} clip${sequence.length === 1 ? "" : "s"} • ${total} s. ${
+    sequence.length ? "Clips play top to bottom in the export." : "Add the current effect to build a multi-effects program."
+  }`;
+}
+
+function renderSequence() {
+  const list = $("sequenceList");
+  list.innerHTML = "";
+  if (!sequence.length) {
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = "No clips yet. Add the current effect to start a LedEdit-style timeline.";
+    list.appendChild(note);
+    updateSequenceInfo();
+    return;
+  }
+  sequence.forEach((clip, index) => {
+    const row = document.createElement("div");
+    row.className = "sequence-row";
+    const main = document.createElement("div");
+    main.className = "sequence-row-main";
+
+    const number = document.createElement("span");
+    number.className = "sequence-index";
+    number.textContent = `${index + 1}.`;
+
+    const effect = document.createElement("select");
+    appendEffectOptions(effect);
+    effect.value = clip.config.effect;
+    effect.addEventListener("change", () => setSequenceEffect(index, effect.value));
+
+    const seconds = document.createElement("input");
+    seconds.type = "number";
+    seconds.min = "1";
+    seconds.max = "120";
+    seconds.step = "1";
+    seconds.value = String(clip.config.seconds);
+    seconds.addEventListener("change", () => {
+      const value = Number(seconds.value);
+      if (!Number.isSafeInteger(value) || value < 1 || value > 120) {
+        seconds.value = String(clip.config.seconds);
+        return;
+      }
+      clip.config.seconds = value;
+      updateSequenceInfo();
+    });
+
+    main.appendChild(number);
+    main.appendChild(effect);
+    main.appendChild(seconds);
+
+    const actions = document.createElement("div");
+    actions.className = "sequence-actions";
+    actions.appendChild(makeSequenceButton("Up", "Move clip up", () => moveSequenceClip(index, -1)));
+    actions.appendChild(makeSequenceButton("Down", "Move clip down", () => moveSequenceClip(index, 1)));
+    actions.appendChild(makeSequenceButton("Remove", "Remove clip", () => removeSequenceClip(index)));
+
+    row.appendChild(main);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+  updateSequenceInfo();
+}
+
+function addSequenceClip() {
+  try {
+    if (sequence.length >= MAX_SEQUENCE_CLIPS) {
+      throw new Error(`Maximum ${MAX_SEQUENCE_CLIPS} clips.`);
+    }
+    const config = readConfig();
+    if (!config.customModel && $("customModel").value) {
+      config.customModel = $("customModel").value;
+    }
+    sequence.push({ config: cloneConfig(config) });
+    renderSequence();
+    $("status").textContent = `Clip ${sequence.length} added. Export now uses the full timeline.`;
+  } catch (error) {
+    $("status").textContent = error.message;
+  }
+}
+
+function setSequenceEffect(index, effect) {
+  const clip = sequence[index];
+  if (!clip || clip.config.effect === effect) {
+    return;
+  }
+  const previous = clip.config.effect;
+  try {
+    clip.config.effect = effect;
+    if (effect === "CUSTOM3D" && (!Array.isArray(clip.config.customEdges) || !clip.config.customEdges.length)) {
+      const raw = $("customModel").value || CUSTOM3D_DEFAULT;
+      const parsed = parseCustom3dModel(raw);
+      clip.config.customModel = raw;
+      clip.config.customVertices = parsed.vertices;
+      clip.config.customEdges = parsed.edges;
+    }
+    renderSequence();
+    $("status").textContent = `Clip ${index + 1} changed to ${effect}.`;
+  } catch (error) {
+    clip.config.effect = previous;
+    $("status").textContent = error.message;
+    renderSequence();
+  }
+}
+
+function moveSequenceClip(index, delta) {
+  const next = index + delta;
+  if (next < 0 || next >= sequence.length) {
+    return;
+  }
+  const [clip] = sequence.splice(index, 1);
+  sequence.splice(next, 0, clip);
+  renderSequence();
+  $("status").textContent = `Clip moved to position ${next + 1}.`;
+}
+
+function removeSequenceClip(index) {
+  sequence.splice(index, 1);
+  renderSequence();
+  $("status").textContent = "Clip removed.";
+}
+
+function clearSequence() {
+  sequence.length = 0;
+  renderSequence();
+  $("status").textContent = "Timeline cleared. Export uses the current single effect again.";
+}
+
+function startSequencePreview() {
+  try {
+    const frames = buildSequenceFrames(sequence, PREVIEW_FRAMES);
+    const config = sequenceBaseConfig(sequence);
+    runPreviewFrames(
+      frames,
+      config,
+      `SEQUENCE • ${sequence.length} clips • ${sequenceSeconds(sequence)} s • short loop`
+    );
+  } catch (error) {
+    $("status").textContent = error.message;
+  }
+}
+
 function download(name, data, mime) {
   const bytes = data instanceof ArrayBuffer
     ? new Uint8Array(data)
@@ -1068,16 +1373,21 @@ function download(name, data, mime) {
 
 function exportProgram(asBinary) {
   try {
-    const config = readConfig();
     stopPreview();
-    const frames = generateFrames(config);
-    const base = `openled_${config.leds}led_${config.fps}fps_${config.effect.toLowerCase()}_${config.layout.toLowerCase()}`;
+    const usingSequence = sequence.length > 0;
+    const config = usingSequence ? sequenceBaseConfig(sequence) : readConfig();
+    const frames = usingSequence ? buildSequenceFrames(sequence) : generateFrames(config);
+    const base = usingSequence
+      ? `openled_sequence_${config.leds}led_${config.fps}fps_${sequence.length}clips`
+      : `openled_${config.leds}led_${config.fps}fps_${config.effect.toLowerCase()}_${config.layout.toLowerCase()}`;
     if (asBinary) {
       download(`${base}.bin`, buildBinary(config, frames), "application/octet-stream");
     } else {
-      download(`${base}.json`, buildJson(config, frames), "application/json");
+      const json = usingSequence ? buildSequenceJson(sequence, frames) : buildJson(config, frames);
+      download(`${base}.json`, json, "application/json");
     }
-    $("status").textContent = `${asBinary ? ".bin" : ".json"} exported. Check Downloads.`;
+    const mode = usingSequence ? `sequence (${sequence.length} clips)` : config.effect;
+    $("status").textContent = `${asBinary ? ".bin" : ".json"} exported for ${mode}. Check Downloads.`;
   } catch (error) {
     $("status").textContent = error.message;
   }
@@ -1303,11 +1613,16 @@ document.querySelectorAll("[data-model]").forEach((button) => {
   });
 });
 
+$("sequenceAdd").addEventListener("click", addSequenceClip);
+$("sequencePreview").addEventListener("click", startSequencePreview);
+$("sequenceClear").addEventListener("click", clearSequence);
+
 $("previewBtn").addEventListener("click", startPreview);
 $("binBtn").addEventListener("click", () => exportProgram(true));
 $("jsonBtn").addEventListener("click", () => exportProgram(false));
 
 createPixelEditor();
+renderSequence();
 updateLayoutFields();
 updateEffectFields();
 updateSizeInfo();
