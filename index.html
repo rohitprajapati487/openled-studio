@@ -24,10 +24,10 @@
   <meta name="twitter:image" content="https://rohitprajapati487.github.io/openled-studio/icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest?v=46">
+  <link rel="manifest" href="manifest.webmanifest?v=47">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=46">
+  <link rel="stylesheet" href="styles.css?v=47">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -60,7 +60,7 @@
             <h1>OpenLED <em>Studio</em></h1>
           </div>
         </div>
-        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.39</span>
+        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.40</span>
       </div>
       <p class="tagline">Build a program on your phone and send it to the controller over USB.</p>
       <div class="chips" aria-label="App features">
@@ -100,7 +100,7 @@
       </div>
       <div class="grid">
         <label>LED count
-          <input id="leds" type="number" min="1" max="1024" step="1" value="60" inputmode="numeric">
+          <input id="leds" type="number" min="1" max="4096" step="1" value="60" inputmode="numeric">
         </label>
         <label>FPS
           <input id="fps" type="number" min="1" max="60" value="30" inputmode="numeric">
@@ -108,7 +108,7 @@
         <label>Duration (sec)
           <input id="seconds" type="number" min="1" max="120" value="10" inputmode="numeric">
         </label>
-        <p id="sizeInfo" class="note">Estimated program size: 0 B. Maximum 1024 LEDs, with Grid up to 64 × 64.</p>
+        <p id="sizeInfo" class="note">Estimated program size: 0 B. Maximum 4096 LEDs, with Grid up to 64 × 64.</p>
         <label>Effect
           <select id="effect">
             <option value="TEXT3D" selected>3D Name (running text)</option>
@@ -285,6 +285,6 @@
       <p class="note">Every RGB controller uses a different format. This app exports a universal raw-RGB (.bin) and a readable (.json) program; your controller needs a small parser for that format.</p>
     </section>
   </main>
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
-const CACHE = "openled-web-v46";
+const CACHE = "openled-web-v47";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=46",
-  "./app.js?v=46",
-  "./manifest.webmanifest?v=46",
+  "./styles.css?v=47",
+  "./app.js?v=47",
+  "./manifest.webmanifest?v=47",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./firmware/esp32_ws2812b.ino"

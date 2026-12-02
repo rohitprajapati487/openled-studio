@@ -730,7 +730,7 @@ function parseCustom3dModel(raw) {
 }
 
 function readConfig() {
-  const leds = intFrom("leds", "LED count", 1, 1024);
+  const leds = intFrom("leds", "LED count", 1, 4096);
   const layout = $("layout").value;
   const effect = $("effect").value;
   let cols = 1;
@@ -1556,7 +1556,7 @@ function updateSizeInfo() {
   const seconds = Math.max(0, Number($("seconds").value) || 0);
   const bytes = fps * seconds * leds * 3;
   $("sizeInfo").textContent = Number.isSafeInteger(bytes)
-    ? `Estimated program size: ${formatBytes(bytes)}. Maximum 1024 LEDs, with Grid up to 64 × 64.`
+    ? `Estimated program size: ${formatBytes(bytes)}. Maximum 4096 LEDs, with Grid up to 64 × 64.`
     : "Estimated program size: too large for this device.";
   updateTelemetry();
 }
