@@ -181,6 +181,73 @@ const DEFAULT_PIXEL_PATTERN = [
   "000111111000",
   "000011110000"
 ].join("");
+const CUSTOM3D_DEFAULT = [
+  "v 0 1.4 0",
+  "v 1.05 0 0",
+  "v 0 0 1.05",
+  "v -1.05 0 0",
+  "v 0 0 -1.05",
+  "v 0 -1.4 0",
+  "e 1 2",
+  "e 1 3",
+  "e 1 4",
+  "e 1 5",
+  "e 2 3",
+  "e 3 4",
+  "e 4 5",
+  "e 5 2",
+  "e 2 6",
+  "e 3 6",
+  "e 4 6",
+  "e 5 6"
+].join("\n");
+const CUSTOM3D_PRESETS = {
+  diamond: CUSTOM3D_DEFAULT,
+  cube: [
+    "v -1 -1 -1", "v 1 -1 -1", "v 1 1 -1", "v -1 1 -1",
+    "v -1 -1 1", "v 1 -1 1", "v 1 1 1", "v -1 1 1",
+    "e 1 2", "e 2 3", "e 3 4", "e 4 1",
+    "e 5 6", "e 6 7", "e 7 8", "e 8 5",
+    "e 1 5", "e 2 6", "e 3 7", "e 4 8"
+  ].join("\n"),
+  pyramid: [
+    "v 0 1.4 0",
+    "v -1 -1 -1", "v 1 -1 -1", "v 1 -1 1", "v -1 -1 1",
+    "e 1 2", "e 1 3", "e 1 4", "e 1 5",
+    "e 2 3", "e 3 4", "e 4 5", "e 5 2"
+  ].join("\n"),
+  prism: [
+    "v -1 -1 -1", "v 1 -1 -1", "v 0 1 -1",
+    "v -1 -1 1", "v 1 -1 1", "v 0 1 1",
+    "e 1 2", "e 2 3", "e 3 1",
+    "e 4 5", "e 5 6", "e 6 4",
+    "e 1 4", "e 2 5", "e 3 6"
+  ].join("\n"),
+  star: [
+    "v 0 1.5 0", "v 0 -1.5 0",
+    "v 1.3 0 0", "v -1.3 0 0", "v 0 0 1.3", "v 0 0 -1.3",
+    "e 1 3", "e 1 4", "e 1 5", "e 1 6",
+    "e 2 3", "e 2 4", "e 2 5", "e 2 6",
+    "e 3 5", "e 5 4", "e 4 6", "e 6 3"
+  ].join("\n"),
+  rocket: [
+    "v 0 1.5 0",
+    "v 0.7 0.7 0.7", "v -0.7 0.7 0.7", "v -0.7 0.7 -0.7", "v 0.7 0.7 -0.7",
+    "v 0.7 -0.7 0.7", "v -0.7 -0.7 0.7", "v -0.7 -0.7 -0.7", "v 0.7 -0.7 -0.7",
+    "v 0 -1.5 0",
+    "e 1 2", "e 1 3", "e 1 4", "e 1 5",
+    "e 2 3", "e 3 4", "e 4 5", "e 5 2",
+    "e 2 6", "e 3 7", "e 4 8", "e 5 9",
+    "e 6 7", "e 7 8", "e 8 9", "e 9 6",
+    "e 6 10", "e 7 10", "e 8 10", "e 9 10"
+  ].join("\n"),
+  ring: [
+    "v 1 0 0", "v 0.7 0 0.7", "v 0 0 1", "v -0.7 0 0.7",
+    "v -1 0 0", "v -0.7 0 -0.7", "v 0 0 -1", "v 0.7 0 -0.7",
+    "e 1 2", "e 2 3", "e 3 4", "e 4 5",
+    "e 5 6", "e 6 7", "e 7 8", "e 8 1"
+  ].join("\n")
+};
 const CUBE_VERTICES = [
   [-1, -1, -1], [1, -1, -1], [-1, 1, -1], [1, 1, -1],
   [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]
@@ -528,6 +595,9 @@ const EXTRA_EFFECTS = {
     const intensity = Math.min(1, (ring * 0.55 + inner * 0.35) * shading + comet * 0.9 + core * 0.4 + 0.02);
     return palette(v.colors, angle / (Math.PI * 2) + radius * 0.3 + v.t * 0.05)
       .map((part) => part * intensity);
+  },
+  CUSTOM3D(v) {
+    return wireframeRgb(v, `custom:${v.customModel}`, v.customVertices, v.customEdges, 0.35);
   }
 };
 
@@ -581,9 +651,88 @@ function readPixelPattern() {
   return raw.length === PIXEL_W * PIXEL_H ? raw : DEFAULT_PIXEL_PATTERN;
 }
 
+function parseCustom3dModel(raw) {
+  const text = String(raw || "")
+    .replace(/#.*$/gm, "")
+    .replace(/\/\/.*$/gm, "");
+  if (text.length > 16000) {
+    throw new Error("Custom 3D: model is too long. Keep it under 16,000 characters.");
+  }
+  const vertices = [];
+  const edgeRefs = [];
+  for (const line of text.split(/[\n;]+/)) {
+    const parts = line.trim().split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) {
+      continue;
+    }
+    const tag = parts[0].toLowerCase();
+    if (tag === "v" || tag === "vertex" || tag === "p" || tag === "point") {
+      if (parts.length < 4) {
+        throw new Error(`Custom 3D: "${line.trim()}" needs x y z.`);
+      }
+      const point = parts.slice(1, 4).map(Number);
+      if (!point.every(Number.isFinite)) {
+        throw new Error(`Custom 3D: "${line.trim()}" has an invalid number.`);
+      }
+      if (vertices.length >= 160) {
+        throw new Error("Custom 3D: maximum 160 points.");
+      }
+      vertices.push(point);
+    } else if (tag === "e" || tag === "edge") {
+      if (parts.length < 3) {
+        throw new Error(`Custom 3D: "${line.trim()}" needs two point numbers.`);
+      }
+      const start = Number(parts[1]);
+      const end = Number(parts[2]);
+      if (!Number.isInteger(start) || !Number.isInteger(end)) {
+        throw new Error(`Custom 3D: "${line.trim()}" needs whole point numbers.`);
+      }
+      if (edgeRefs.length >= 400) {
+        throw new Error("Custom 3D: maximum 400 edges.");
+      }
+      edgeRefs.push([start, end]);
+    } else {
+      throw new Error(`Custom 3D: "${line.trim()}" is not valid. Use v x y z or e a b.`);
+    }
+  }
+  if (vertices.length < 2) {
+    throw new Error("Custom 3D: add at least 2 points with v x y z.");
+  }
+  if (!edgeRefs.length) {
+    throw new Error("Custom 3D: add at least 1 edge with e a b.");
+  }
+  const edges = edgeRefs.map(([start, end]) => {
+    const a = start - 1;
+    const b = end - 1;
+    if (a < 0 || b < 0 || a >= vertices.length || b >= vertices.length) {
+      throw new Error(`Custom 3D: edge ${start}-${end} is outside points 1-${vertices.length}.`);
+    }
+    if (a === b) {
+      throw new Error(`Custom 3D: edge ${start}-${end} connects a point to itself.`);
+    }
+    return [a, b];
+  });
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const point of vertices) {
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis], point[axis]);
+      max[axis] = Math.max(max[axis], point[axis]);
+    }
+  }
+  const center = min.map((value, axis) => (value + max[axis]) / 2);
+  const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 0.001);
+  const scale = 2.4 / span;
+  return {
+    vertices: vertices.map((point) => point.map((value, axis) => (value - center[axis]) * scale)),
+    edges
+  };
+}
+
 function readConfig() {
   const leds = intFrom("leds", "LED count", 1, 1024);
   const layout = $("layout").value;
+  const effect = $("effect").value;
   let cols = 1;
   let rows = 1;
   if (layout !== "LINE") {
@@ -594,11 +743,16 @@ function readConfig() {
       throw new Error("Columns × Rows must be at least the LED count");
     }
   }
+  let custom3d = { raw: "", vertices: [], edges: [] };
+  if (effect === "CUSTOM3D") {
+    const raw = String($("customModel").value || "").trim();
+    custom3d = { raw, ...parseCustom3dModel(raw) };
+  }
   return {
     leds,
     fps: intFrom("fps", "FPS", 1, 60),
     seconds: intFrom("seconds", "Duration", 1, 120),
-    effect: $("effect").value,
+    effect,
     layout,
     cols,
     rows,
@@ -618,6 +772,9 @@ function readConfig() {
     textOffsetX: Number($("textOffsetX").value),
     textOffsetY: Number($("textOffsetY").value),
     pixelPattern: readPixelPattern(),
+    customModel: custom3d.raw,
+    customVertices: custom3d.vertices,
+    customEdges: custom3d.edges,
     speed: Number($("speed").value) / 100,
     brightness: Number($("brightness").value)
   };
@@ -678,6 +835,9 @@ function generateFrames(config, maxFrames = Infinity) {
           textOffsetX: config.textOffsetX,
           textOffsetY: config.textOffsetY,
           pixelPattern: config.pixelPattern,
+          customModel: config.customModel,
+          customVertices: config.customVertices,
+          customEdges: config.customEdges,
           colors: paletteColors,
           random
         });
@@ -875,6 +1035,11 @@ function buildJson(config, frames) {
           textDepth: config.textDepth
         }
       : {}),
+    ...(config.effect === "CUSTOM3D"
+      ? {
+          customModel: config.customModel
+        }
+      : {}),
     frameOrder: "RGB",
     framesBase64: toBase64(frames)
   }, null, 2);
@@ -938,6 +1103,7 @@ function updateEffectFields() {
   const effect = $("effect").value;
   const text = effect === "TEXT3D";
   const pixel = effect === "PIXEL3D";
+  const custom3d = effect === "CUSTOM3D";
   const design3d = text || pixel;
   for (const id of [
     "textField",
@@ -952,6 +1118,7 @@ function updateEffectFields() {
   $("textScaleField").classList.toggle("hidden", !text);
   $("textSpacingField").classList.toggle("hidden", !text);
   $("pixelField").classList.toggle("hidden", !pixel);
+  $("custom3dField").classList.toggle("hidden", !custom3d);
 }
 
 function renderPixelEditor() {
@@ -1111,6 +1278,30 @@ for (const id of [
   $(id).addEventListener("input", scheduleDesignPreview);
   $(id).addEventListener("change", scheduleDesignPreview);
 }
+
+$("customModel").value = CUSTOM3D_DEFAULT;
+$("customModel").addEventListener("input", scheduleDesignPreview);
+$("custom3dReset").addEventListener("click", () => {
+  $("customModel").value = CUSTOM3D_DEFAULT;
+  $("status").textContent = "Diamond model loaded.";
+  scheduleDesignPreview();
+});
+$("custom3dClear").addEventListener("click", () => {
+  $("customModel").value = "";
+  $("status").textContent = "Model cleared. Add v x y z and e a b lines.";
+  scheduleDesignPreview();
+});
+document.querySelectorAll("[data-model]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const model = CUSTOM3D_PRESETS[button.dataset.model];
+    if (!model) {
+      return;
+    }
+    $("customModel").value = model;
+    $("status").textContent = `${button.textContent} model loaded.`;
+    scheduleDesignPreview();
+  });
+});
 
 $("previewBtn").addEventListener("click", startPreview);
 $("binBtn").addEventListener("click", () => exportProgram(true));

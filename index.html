@@ -24,10 +24,10 @@
   <meta name="twitter:image" content="https://rohitprajapati487.github.io/openled-studio/icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest?v=44">
+  <link rel="manifest" href="manifest.webmanifest?v=45">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -60,7 +60,7 @@
             <h1>OpenLED <em>Studio</em></h1>
           </div>
         </div>
-        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.37</span>
+        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.38</span>
       </div>
       <p class="tagline">Build a program on your phone and send it to the controller over USB.</p>
       <div class="chips" aria-label="App features">
@@ -124,6 +124,7 @@
             <option value="HELIX3D">3D Helix (double helix)</option>
             <option value="STAR3D">3D Star (crystal)</option>
             <option value="ORBIT3D">3D Orbit (planetary)</option>
+            <option value="CUSTOM3D">3D Custom Model (make any shape)</option>
           </select>
         </label>
         <label id="textField" class="hidden">3D Name / Text
@@ -164,6 +165,26 @@
           <div id="pixelEditor" class="pixel-editor" role="grid" aria-label="3D pixel art editor"></div>
           <input id="pixelPattern" type="hidden" value="">
           <p class="note">Tap or drag cells to draw. Your art scrolls right-to-left with 3D depth and exports with the program.</p>
+        </div>
+        <div id="custom3dField" class="hidden pixel-wrap">
+          <div class="pixel-head">
+            <span>3D MODEL BUILDER</span>
+            <span class="pixel-actions">
+              <button id="custom3dReset" type="button">Reset</button>
+              <button id="custom3dClear" type="button">Clear</button>
+            </span>
+          </div>
+          <textarea id="customModel" rows="9" spellcheck="false" autocomplete="off" placeholder="v 0 1.4 0&#10;v 1 0 0&#10;e 1 2"></textarea>
+          <div id="custom3dPresets" class="preset-row">
+            <button type="button" data-model="diamond">Diamond</button>
+            <button type="button" data-model="cube">Cube</button>
+            <button type="button" data-model="pyramid">Pyramid</button>
+            <button type="button" data-model="prism">Prism</button>
+            <button type="button" data-model="star">Star</button>
+            <button type="button" data-model="rocket">Rocket</button>
+            <button type="button" data-model="ring">Ring</button>
+          </div>
+          <p class="note">Make any wireframe: one <b>v x y z</b> line per point, one <b>e a b</b> line per edge. Point numbers start at 1. Your model auto-fits and rotates in 3D.</p>
         </div>
         <label>Strip layout
           <select id="layout">
@@ -251,6 +272,6 @@
       <p class="note">Every RGB controller uses a different format. This app exports a universal raw-RGB (.bin) and a readable (.json) program; your controller needs a small parser for that format.</p>
     </section>
   </main>
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
