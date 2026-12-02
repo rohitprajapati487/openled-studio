@@ -596,6 +596,64 @@ const EXTRA_EFFECTS = {
     return palette(v.colors, angle / (Math.PI * 2) + radius * 0.3 + v.t * 0.05)
       .map((part) => part * intensity);
   },
+  JUMP2025(v) {
+    const step = Math.floor(v.t * 4);
+    const band = Math.floor((v.x * 0.7 + v.y * 0.3) * 6 + step);
+    const level = Math.pow(Math.abs(Math.sin(band * 1.7 + v.t * 2.5)), 3);
+    const flash = Math.pow(Math.max(0, Math.sin(v.t * 8)), 24) * 0.45;
+    const intensity = clamp(0.08 + level * 0.85 + flash, 0, 1);
+    return palette(v.colors, (step + band * 0.17) * 0.13 + v.t * 0.02)
+      .map((part) => part * intensity);
+  },
+  BLOCKS2025(v) {
+    const size = 0.14;
+    const gx = v.x / size;
+    const gy = v.y / size;
+    const bx = Math.floor(gx);
+    const by = Math.floor(gy);
+    const seed = fract(Math.sin(bx * 12.3 + by * 45.7 + Math.floor(v.t * 4) * 9.1) * 43758.5453);
+    const edge = Math.min(fract(gx), 1 - fract(gx), fract(gy), 1 - fract(gy));
+    const seam = edge < 0.08 ? 0.25 : 1;
+    const intensity = (0.15 + seed * 0.85) * seam;
+    return palette(v.colors, seed + v.t * 0.03)
+      .map((part) => part * intensity);
+  },
+  GRADIENT2025(v) {
+    const flow = fract(v.x * 0.5 + v.y * 0.25 + v.t * 0.18);
+    const depth = clamp(0.55 + 0.45 * Math.sin(v.x * 7 + v.y * 5 - v.t * 1.8), 0.2, 1);
+    const band = 0.35 + 0.65 * Math.pow(Math.abs(Math.sin(flow * Math.PI * 3)), 2);
+    return palette(v.colors, flow + v.t * 0.03)
+      .map((part) => part * band * depth);
+  },
+  CURTAIN2025(v) {
+    const fold = Math.pow(Math.abs(Math.sin(v.x * Math.PI * 10 + Math.sin(v.y * 3 + v.t * 1.5) * 0.35)), 10);
+    const depth = clamp(0.55 + 0.45 * Math.sin(v.x * 5 - v.t * 2.1), 0.2, 1);
+    const bottom = clamp(0.25 + v.y * 0.9, 0.15, 1);
+    const intensity = Math.min(1, 0.06 + fold * 0.85 + bottom * 0.12);
+    return palette(v.colors, v.x * 0.5 + v.y * 0.2 + v.t * 0.04)
+      .map((part) => part * intensity * depth);
+  },
+  SCAN2025(v) {
+    const diagonal = fract(v.y + v.x * 0.08 - v.t * 0.22);
+    const line = Math.pow(Math.max(0, 1 - Math.abs(diagonal - 0.5) * 18), 2);
+    const glow = Math.max(0, 1 - Math.abs(diagonal - 0.5) * 4) * 0.18;
+    const grid = Math.pow(Math.max(0, 1 - Math.abs(Math.sin(v.y * Math.PI * 8)) * 10), 2) * 0.18;
+    return palette(v.colors, v.y * 0.6 + v.t * 0.08)
+      .map((part) => part * Math.min(1, line + glow + grid + 0.02));
+  },
+  RANDOM2025(v) {
+    const gx = v.x * 12;
+    const gy = v.y * 9;
+    const bx = Math.floor(gx);
+    const by = Math.floor(gy);
+    const step = Math.floor(v.t * 6);
+    const seed = fract(Math.sin(bx * 127.1 + by * 311.7 + step * 74.7) * 43758.5453);
+    const edge = Math.min(fract(gx), 1 - fract(gx), fract(gy), 1 - fract(gy));
+    const seam = edge < 0.09 ? 0.3 : 1;
+    const intensity = clamp(seed > 0.52 ? 0.25 + (seed - 0.52) * 1.6 : 0.05, 0.05, 1) * seam;
+    return palette(v.colors, seed + v.t * 0.03)
+      .map((part) => part * intensity);
+  },
   CUSTOM3D(v) {
     return wireframeRgb(v, `custom:${v.customModel}`, v.customVertices, v.customEdges, 0.35);
   }
