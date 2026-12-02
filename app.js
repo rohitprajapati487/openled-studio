@@ -654,6 +654,83 @@ const EXTRA_EFFECTS = {
     return palette(v.colors, seed + v.t * 0.03)
       .map((part) => part * intensity);
   },
+  VORTEX3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const radius = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const twist = angle * 2 + 3.2 / (radius + 0.18) - v.t * 3.4;
+    const arm = Math.pow(Math.abs(Math.sin(twist)), 10);
+    const depth = Math.max(0, 1 - radius * 0.95);
+    const intensity = Math.min(1, arm * 0.92 + depth * 0.28 + 0.02);
+    return palette(v.colors, twist / (Math.PI * 2) + v.t * 0.05)
+      .map((part) => part * intensity);
+  },
+  PLASMA3D(v) {
+    const x = (v.x - 0.5) * 2;
+    const y = (v.y - 0.5) * 2;
+    const field =
+      Math.sin(x * 4 + v.t * 1.7) +
+      Math.sin(y * 5 - v.t * 1.3) +
+      Math.sin((x + y) * 3 + v.t * 0.9) +
+      Math.sin(Math.hypot(x, y) * 6 - v.t * 2.1);
+    const level = (field / 4 + 1) / 2;
+    const shade = 0.5 + 0.5 * Math.sin((x - y) * 3 + v.t * 2);
+    const intensity = 0.18 + 0.82 * Math.pow(level, 1.6);
+    return palette(v.colors, level + v.t * 0.03)
+      .map((part) => part * intensity * (0.55 + 0.45 * shade));
+  },
+  LASER3D(v) {
+    const x = (v.x - 0.5) * 2;
+    const y = (v.y - 0.5) * 2;
+    let beams = 0;
+    for (let i = 0; i < 3; i++) {
+      const angle = v.t * (0.65 + i * 0.22) + i * 2.1;
+      const offset = Math.sin(v.t * (1.1 + i * 0.35) + i) * 0.55;
+      const distance = Math.abs(x * Math.sin(angle) - y * Math.cos(angle) - offset);
+      beams = Math.max(beams, Math.pow(Math.max(0, 1 - distance * 13), 3));
+    }
+    const core = Math.max(0, 1 - Math.hypot(x, y) * 2.4) * 0.3;
+    const intensity = Math.min(1, beams + core + 0.015);
+    return palette(v.colors, x * 0.2 + y * 0.12 + v.t * 0.08)
+      .map((part) => part * intensity);
+  },
+  AURORA3D(v) {
+    const x = (v.x - 0.5) * 2;
+    const y = (v.y - 0.5) * 2;
+    const wave = Math.sin(x * 2.5 + v.t * 1.4) * 0.18 + Math.sin(x * 5.2 - v.t * 0.9) * 0.08;
+    const ribbon = Math.max(0, 1 - Math.abs(y - wave - 0.12) * 4.2);
+    const ribbon2 = Math.max(0, 1 - Math.abs(y - wave + 0.3) * 6) * 0.6;
+    const shimmer = 0.5 + 0.5 * Math.sin((x + y) * 8 + v.t * 3);
+    const intensity = Math.min(1, (ribbon + ribbon2) * shimmer * 0.85 + 0.02);
+    return palette(v.colors, x * 0.2 + y * 0.1 + v.t * 0.04)
+      .map((part) => part * intensity);
+  },
+  NOVA3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const radius = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const rays = Math.pow(Math.abs(Math.cos(angle * 9 + v.t * 1.7)), 18);
+    const pulse = Math.pow(Math.max(0, Math.sin(v.t * 2.2)), 6);
+    const core = Math.max(0, 1 - radius * 2.5);
+    const halo = Math.max(0, 1 - Math.abs(radius - (0.45 + pulse * 0.25)) * 4) * 0.6;
+    const intensity = Math.min(1, rays * (0.35 + 0.65 * pulse) * (1 - radius * 0.35) + core * 0.8 + halo + 0.02);
+    return palette(v.colors, angle / (Math.PI * 2) + radius * 0.4 + v.t * 0.06)
+      .map((part) => part * intensity);
+  },
+  KALEIDO3D(v) {
+    const dx = (v.x - 0.5) * 2;
+    const dy = (v.y - 0.5) * 2;
+    const radius = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const folded = Math.abs(fract(angle * 4 / (Math.PI * 2)) - 0.5);
+    const pattern = Math.pow(Math.abs(Math.sin(folded * Math.PI * 2 + radius * 4 - v.t * 2)), 3);
+    const depth = clamp(0.55 + 0.45 * Math.cos(radius * 5 + v.t * 1.2), 0.2, 1);
+    const intensity = Math.min(1, pattern * 0.9 + depth * 0.12 + 0.02);
+    return palette(v.colors, folded * 2 + radius * 0.4 + v.t * 0.05)
+      .map((part) => part * intensity);
+  },
   CUSTOM3D(v) {
     return wireframeRgb(v, `custom:${v.customModel}`, v.customVertices, v.customEdges, 0.35);
   }
