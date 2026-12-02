@@ -24,10 +24,10 @@
   <meta name="twitter:image" content="https://rohitprajapati487.github.io/openled-studio/icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest?v=49">
+  <link rel="manifest" href="manifest.webmanifest?v=50">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=50">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -44,7 +44,7 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "featureList": ["42 effects", "8 colors", "3D text", "OJLED binary export", "JSON export", "Offline PWA"]
+      "featureList": ["26 effects", "8 colors", "3D text", "Unlimited LED and grid size", "OJLED binary export", "JSON export", "Offline PWA"]
     }
   </script>
 </head>
@@ -60,7 +60,7 @@
             <h1>OpenLED <em>Studio</em></h1>
           </div>
         </div>
-        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.42</span>
+        <span class="badge"><i class="live-dot"></i> OJLED v1 · WEB v1.43</span>
       </div>
       <p class="tagline">Build a program on your phone and send it to the controller over USB.</p>
       <div class="chips" aria-label="App features">
@@ -100,7 +100,7 @@
       </div>
       <div class="grid">
         <label>LED count
-          <input id="leds" type="number" min="1" max="4096" step="1" value="60" inputmode="numeric">
+          <input id="leds" type="number" min="1" step="1" value="60" inputmode="numeric">
         </label>
         <label>FPS
           <input id="fps" type="number" min="1" max="60" value="30" inputmode="numeric">
@@ -108,7 +108,7 @@
         <label>Duration (sec)
           <input id="seconds" type="number" min="1" max="120" value="10" inputmode="numeric">
         </label>
-        <p id="sizeInfo" class="note">Estimated program size: 0 B. Maximum 4096 LEDs, with Grid up to 64 × 64.</p>
+        <p id="sizeInfo" class="note">Estimated program size: 0 B. LEDs, columns and rows have no fixed limit; available browser memory applies.</p>
         <label>Effect
           <select id="effect">
             <option value="TEXT3D" selected>3D Name (running text)</option>
@@ -220,10 +220,10 @@
           </select>
         </label>
         <label id="colsField" class="hidden">Columns
-          <input id="cols" type="number" min="1" max="64" step="1" value="10" inputmode="numeric">
+          <input id="cols" type="number" min="1" step="1" value="10" inputmode="numeric">
         </label>
         <label id="rowsField" class="hidden">Rows
-          <input id="rows" type="number" min="1" max="64" step="1" value="8" inputmode="numeric">
+          <input id="rows" type="number" min="1" step="1" value="8" inputmode="numeric">
         </label>
         <button id="colorsToggle" class="colors-toggle" type="button" aria-controls="colorFields" aria-expanded="true">Hide colors</button>
         <div id="colorFields" class="color-wheel-wrap">
@@ -297,6 +297,6 @@
       <p class="note">Every RGB controller uses a different format. This app exports a universal raw-RGB (.bin) and a readable (.json) program; your controller needs a small parser for that format.</p>
     </section>
   </main>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

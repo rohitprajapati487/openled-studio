@@ -18,9 +18,10 @@ const LAYOUT_IDS = {
   GRID: 3
 };
 
-const MAX_PROGRAM_BYTES = 64 * 1024 * 1024;
+const MAX_PROGRAM_BYTES = 0x7fffffff;
 const PREVIEW_FRAMES = 120;
 const PREVIEW_LEDS = 1200;
+const PREVIEW_BYTES = 24 * 1024 * 1024;
 
 function formatBytes(bytes) {
   if (bytes < 1024) {
@@ -762,11 +763,15 @@ function mapIndex(index, layout, cols, rows) {
   return { col, row };
 }
 
-function intFrom(id, label, min, max) {
+function intFrom(id, label, min, max = Infinity) {
   const raw = $(id).value.trim();
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw new Error(`${label} must be between ${min} and ${max}`);
+    throw new Error(
+      Number.isFinite(max)
+        ? `${label} must be between ${min} and ${max}`
+        : `${label} must be a whole number of at least ${min}`
+    );
   }
   return value;
 }
@@ -865,14 +870,14 @@ function parseCustom3dModel(raw) {
 }
 
 function readConfig() {
-  const leds = intFrom("leds", "LED count", 1, 4096);
+  const leds = intFrom("leds", "LED count", 1);
   const layout = $("layout").value;
   const effect = $("effect").value;
   let cols = 1;
   let rows = 1;
   if (layout !== "LINE") {
-    cols = intFrom("cols", "Columns", 1, 64);
-    rows = intFrom("rows", "Rows", 1, 64);
+    cols = intFrom("cols", "Columns", 1);
+    rows = intFrom("rows", "Rows", 1);
     const capacity = cols * rows;
     if (!Number.isSafeInteger(capacity) || capacity < leds) {
       throw new Error("Columns × Rows must be at least the LED count");
@@ -1083,10 +1088,15 @@ function runPreviewFrames(frames, config, label) {
   }, interval);
 }
 
+function previewFrameLimit(config) {
+  const bytesPerFrame = Math.max(3, config.leds * 3);
+  return Math.max(1, Math.min(PREVIEW_FRAMES, Math.floor(PREVIEW_BYTES / bytesPerFrame)));
+}
+
 function startPreview() {
   try {
     const config = readConfig();
-    const frames = generateFrames(config, PREVIEW_FRAMES);
+    const frames = generateFrames(config, previewFrameLimit(config));
     runPreviewFrames(
       frames,
       config,
@@ -1473,8 +1483,8 @@ function clearSequence() {
 
 function startSequencePreview() {
   try {
-    const frames = buildSequenceFrames(sequence, PREVIEW_FRAMES);
     const config = sequenceBaseConfig(sequence);
+    const frames = buildSequenceFrames(sequence, previewFrameLimit(config));
     runPreviewFrames(
       frames,
       config,
@@ -1691,7 +1701,7 @@ function updateSizeInfo() {
   const seconds = Math.max(0, Number($("seconds").value) || 0);
   const bytes = fps * seconds * leds * 3;
   $("sizeInfo").textContent = Number.isSafeInteger(bytes)
-    ? `Estimated program size: ${formatBytes(bytes)}. Maximum 4096 LEDs, with Grid up to 64 × 64.`
+    ? `Estimated program size: ${formatBytes(bytes)}. LEDs, columns and rows have no fixed limit; available browser memory applies.`
     : "Estimated program size: too large for this device.";
   updateTelemetry();
 }
