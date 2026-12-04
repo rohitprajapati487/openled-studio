@@ -1,10 +1,10 @@
-const CACHE = "openled-web-v50";
+const CACHE = "openled-web-v51";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=50",
-  "./app.js?v=50",
-  "./manifest.webmanifest?v=50",
+  "./styles.css?v=51",
+  "./app.js?v=51",
+  "./manifest.webmanifest?v=51",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./firmware/esp32_ws2812b.ino"
@@ -31,9 +31,10 @@ function cacheResponse(request, response) {
 function networkFirst(request) {
   return fetch(request)
     .then((response) => cacheResponse(request, response))
-    .catch(() =>
-      caches.match(request).then((cached) => cached || caches.match("./index.html") || Response.error())
-    );
+    .catch(async () => {
+      const cached = await caches.match(request) || await caches.match("./index.html");
+      return cached || Response.error();
+    });
 }
 
 function staleWhileRevalidate(request) {

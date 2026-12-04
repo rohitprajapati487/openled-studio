@@ -950,9 +950,11 @@ function generateFrames(config, maxFrames = Infinity) {
     for (let i = 0; i < count; i++) {
       const point = mapIndex(i, config.layout, config.cols, config.rows);
       const x = config.layout === "LINE"
-        ? i / Math.max(1, count - 1)
-        : point.col / Math.max(1, config.cols - 1);
-      const y = config.layout === "LINE" ? 0 : point.row / Math.max(1, config.rows - 1);
+        ? (count <= 1 ? 0.5 : i / Math.max(1, count - 1))
+        : (config.cols <= 1 ? 0.5 : point.col / Math.max(1, config.cols - 1));
+      const y = config.layout === "LINE"
+        ? 0.5
+        : (config.rows <= 1 ? 0.5 : point.row / Math.max(1, config.rows - 1));
       let rgb;
       if (EXTRA_EFFECTS[config.effect]) {
         rgb = EXTRA_EFFECTS[config.effect]({
@@ -1066,6 +1068,19 @@ function stopPreview() {
   }
 }
 
+function clearPreview(message) {
+  stopPreview();
+  currentFrames = null;
+  currentLeds = 0;
+  currentFrameCount = 0;
+  currentIndex = 0;
+  $("frameInfo").textContent = "0 / 0";
+  drawFrame(null);
+  if (message) {
+    $("status").textContent = message;
+  }
+}
+
 function runPreviewFrames(frames, config, label) {
   stopPreview();
   currentFrames = frames;
@@ -1076,15 +1091,18 @@ function runPreviewFrames(frames, config, label) {
   canvas.height = currentLayout === "LINE" ? 260 : 360;
   currentFrameCount = currentFrames.length / (currentLeds * 3);
   currentIndex = 0;
-  drawFrame(currentFrames.subarray(0, currentLeds * 3));
+  function showFrame() {
+    const start = currentIndex * currentLeds * 3;
+    drawFrame(currentFrames.subarray(start, start + currentLeds * 3));
+    $("frameInfo").textContent = `${currentIndex + 1} / ${currentFrameCount}`;
+  }
+  showFrame();
   $("previewInfo").textContent = label;
   $("status").textContent = "Preview is running with a short loop.";
   const interval = Math.max(16, Math.round(1000 / config.fps));
   timer = setInterval(() => {
-    const start = currentIndex * currentLeds * 3;
-    drawFrame(currentFrames.subarray(start, start + currentLeds * 3));
     currentIndex = (currentIndex + 1) % Math.max(1, currentFrameCount);
-    $("frameInfo").textContent = `${currentIndex + 1} / ${currentFrameCount}`;
+    showFrame();
   }, interval);
 }
 
@@ -1103,12 +1121,30 @@ function startPreview() {
       `${config.effect} • ${config.layout} • ${config.leds.toLocaleString()} LED • ${config.fps} FPS • short loop`
     );
   } catch (error) {
-    $("status").textContent = error.message;
+    clearPreview(error.message);
+  }
+}
+
+function assertBinaryHeaderInt(value, label) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 0x7fffffff) {
+    throw new Error(`${label} is too large for .bin export (max ${0x7fffffff}). Use smaller values or export .json.`);
   }
 }
 
 function buildBinary(config, frames) {
   const nameBytes = new TextEncoder().encode(config.effect);
+  const frameCount = frames.length / 3;
+  for (const [label, value] of [
+    ["LED count", config.leds],
+    ["FPS", config.fps],
+    ["Duration", config.seconds],
+    ["Frame count", frameCount],
+    ["Effect name length", nameBytes.length],
+    ["Columns", config.cols],
+    ["Rows", config.rows]
+  ]) {
+    assertBinaryHeaderInt(value, label);
+  }
   const headerBytes = 5 + 2 + 5 * 4 + nameBytes.length + 3 * 4;
   const buffer = new ArrayBuffer(headerBytes + frames.length);
   const view = new DataView(buffer);
@@ -1123,7 +1159,7 @@ function buildBinary(config, frames) {
     config.leds,
     config.fps,
     config.seconds,
-    frames.length / 3,
+    frameCount,
     nameBytes.length
   ]) {
     view.setInt32(offset, value, true);
@@ -1280,6 +1316,14 @@ function clipExportInfo(clip, startFrame) {
     brightness: config.brightness,
     startFrame,
     frameCount: config.fps * config.seconds,
+    colorA: colorHex(config.colorA),
+    colorB: colorHex(config.colorB),
+    colorC: colorHex(config.colorC),
+    colorD: colorHex(config.colorD),
+    colorE: colorHex(config.colorE),
+    colorF: colorHex(config.colorF),
+    colorG: colorHex(config.colorG),
+    colorH: colorHex(config.colorH),
     ...(config.effect === "TEXT3D"
       ? {
           text: config.text,
@@ -1443,7 +1487,7 @@ function setSequenceEffect(index, effect) {
   try {
     clip.config.effect = effect;
     if (effect === "CUSTOM3D" && (!Array.isArray(clip.config.customEdges) || !clip.config.customEdges.length)) {
-      const raw = $("customModel").value || CUSTOM3D_DEFAULT;
+      const raw = clip.config.customModel || $("customModel").value || CUSTOM3D_DEFAULT;
       const parsed = parseCustom3dModel(raw);
       clip.config.customModel = raw;
       clip.config.customVertices = parsed.vertices;
@@ -1491,7 +1535,7 @@ function startSequencePreview() {
       `SEQUENCE • ${sequence.length} clips • ${sequenceSeconds(sequence)} s • short loop`
     );
   } catch (error) {
-    $("status").textContent = error.message;
+    clearPreview(error.message);
   }
 }
 
@@ -1540,18 +1584,23 @@ function exportProgram(asBinary) {
 
 $("speed").addEventListener("input", () => {
   $("speedOut").textContent = `${(Number($("speed").value) / 100).toFixed(2)}x`;
+  scheduleDesignPreview();
 });
+$("speed").addEventListener("change", scheduleDesignPreview);
 
 $("brightness").addEventListener("input", () => {
   $("brightnessOut").textContent = $("brightness").value;
+  scheduleDesignPreview();
 });
+$("brightness").addEventListener("change", scheduleDesignPreview);
 
 function updateLayoutFields() {
   const visible = $("layout").value !== "LINE";
+  clearPreview();
   $("colsField").classList.toggle("hidden", !visible);
   $("rowsField").classList.toggle("hidden", !visible);
   canvas.height = visible ? 360 : 260;
-  drawFrame(null);
+  scheduleDesignPreview();
 }
 
 function updateEffectFields() {
@@ -1605,6 +1654,17 @@ function createPixelEditor() {
     renderPixelEditor();
     scheduleDesignPreview();
   }
+  function paintFromEvent(event) {
+    if (!painting || typeof document.elementFromPoint !== "function") {
+      return;
+    }
+    event.preventDefault();
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const cell = target && typeof target.closest === "function" ? target.closest(".pixel-cell") : null;
+    if (cell && editor.contains(cell)) {
+      paint(cell);
+    }
+  }
   for (let y = 0; y < PIXEL_H; y++) {
     for (let x = 0; x < PIXEL_W; x++) {
       const cell = document.createElement("button");
@@ -1617,6 +1677,9 @@ function createPixelEditor() {
         event.preventDefault();
         painting = true;
         paintValue = $("pixelPattern").value[Number(cell.dataset.index)] === "1" ? 0 : 1;
+        if (cell.hasPointerCapture && cell.hasPointerCapture(event.pointerId)) {
+          cell.releasePointerCapture(event.pointerId);
+        }
         paint(cell);
       });
       cell.addEventListener("pointerenter", () => {
@@ -1627,7 +1690,11 @@ function createPixelEditor() {
       editor.appendChild(cell);
     }
   }
+  editor.addEventListener("pointermove", paintFromEvent);
   document.addEventListener("pointerup", () => {
+    painting = false;
+  });
+  document.addEventListener("pointercancel", () => {
     painting = false;
   });
   renderPixelEditor();
@@ -1673,9 +1740,13 @@ function syncColorSwatches() {
     $(`swatch${letter}`).style.setProperty("--ink", swatchInk(value));
   });
 }
+function handleColorChange() {
+  syncColorSwatches();
+  scheduleDesignPreview();
+}
 for (const letter of SWATCH_LETTERS) {
-  $(`color${letter}`).addEventListener("input", syncColorSwatches);
-  $(`color${letter}`).addEventListener("change", syncColorSwatches);
+  $(`color${letter}`).addEventListener("input", handleColorChange);
+  $(`color${letter}`).addEventListener("change", handleColorChange);
 }
 syncColorSwatches();
 

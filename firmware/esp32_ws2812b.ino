@@ -51,25 +51,40 @@ void setup() {
         return;
     }
     int fps = header.fps < 1 ? 1 : header.fps;
+    int totalFrames = header.frames < 1 ? 1 : header.frames;
     long dataStart = (long)sizeof(header) + header.nameLen;
+    size_t frameBytes = (size_t)count * 3;
+    uint8_t *frameData = new (std::nothrow) uint8_t[frameBytes];
+    if (!frameData) {
+        Serial.println("Frame buffer allocation failed");
+        return;
+    }
 
     FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, count);
 
     int frame = 0;
+    bool needSeek = true;
     while (true) {
+        if (needSeek) {
+            file.seek(dataStart + (long)frame * (long)frameBytes);
+            needSeek = false;
+        }
+        if (file.readBytes((char *)frameData, frameBytes) != frameBytes) {
+            file.seek(dataStart);
+            frame = 0;
+            needSeek = true;
+            continue;
+        }
         for (int i = 0; i < count; i++) {
-            long offset = dataStart + ((long)frame * header.leds + i) * 3;
-            file.seek(offset);
-            uint8_t rgb[3];
-            if (file.readBytes((char *)rgb, 3) == 3) {
-                leds[i] = CRGB(rgb[0], rgb[1], rgb[2]);
-            }
+            const uint8_t *rgb = frameData + (size_t)i * 3;
+            leds[i] = CRGB(rgb[0], rgb[1], rgb[2]);
         }
         FastLED.show();
-        delay(1000 / fps);
+        delay(1000L / fps);
         frame++;
-        if (frame >= header.frames) {
+        if (frame >= totalFrames) {
             frame = 0;
+            needSeek = true;
         }
     }
 }
