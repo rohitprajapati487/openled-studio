@@ -732,6 +732,49 @@ const EXTRA_EFFECTS = {
     return palette(v.colors, folded * 2 + radius * 0.4 + v.t * 0.05)
       .map((part) => part * intensity);
   },
+  METEOR2025(v) {
+    const cycle = 3.2;
+    const phase = v.t / cycle;
+    const wipeIdx = Math.floor(phase);
+    const wipeP = fract(phase);
+    const isLine = v.rows <= 1;
+    const axis = isLine ? v.x : v.y;
+    const cross = isLine ? 0 : v.x;
+    const colId = isLine ? v.i : v.col;
+    const wipePos = wipeP * 1.25 - 0.1;
+    const fromIdx = ((wipeIdx % v.colors.length) + v.colors.length) % v.colors.length;
+    const toIdx = (((wipeIdx + 1) % v.colors.length) + v.colors.length) % v.colors.length;
+    const baseCol = axis <= wipePos ? v.colors[toIdx] : v.colors[fromIdx];
+    const fold = 0.78 + 0.22 * Math.pow(Math.abs(Math.sin(cross * Math.PI * 10)), 2);
+    let r = baseCol[0] * 0.28 * fold;
+    let g = baseCol[1] * 0.28 * fold;
+    let b = baseCol[2] * 0.28 * fold;
+    const sweep = Math.pow(Math.max(0, 1 - Math.abs(axis - wipePos) * 10), 2) * 0.9;
+    r += 255 * sweep * 0.25;
+    g += 255 * sweep * 0.25;
+    b += 255 * sweep * 0.25;
+    for (let m = 0; m < 3; m++) {
+      const seed = colId * 13.7 + m * 7.9;
+      const speed = 0.45 + fract(Math.sin(seed) * 43758.5453) * 0.45;
+      const head = fract(v.t * speed + fract(Math.sin(seed * 1.7) * 23111.123));
+      const dist = head - axis;
+      const tail = 0.22 + fract(Math.sin(seed * 2.3) * 951.33) * 0.22;
+      if (dist >= 0 && dist < tail) {
+        const k = Math.pow(1 - dist / tail, 2.2);
+        const headGlow = Math.pow(Math.max(0, 1 - dist * 18), 2);
+        const mc = v.colors[(toIdx + m) % v.colors.length];
+        r += mc[0] * k * 0.95 + 255 * headGlow * 0.55;
+        g += mc[1] * k * 0.95 + 255 * headGlow * 0.55;
+        b += mc[2] * k * 0.95 + 255 * headGlow * 0.55;
+      }
+    }
+    const sparkle = fract(Math.sin((colId + 1) * 91.7 + Math.floor(v.t * 12 + (v.row || 0) * 0.3) * 47.3) * 43758.5453);
+    if (sparkle > 0.968) {
+      const tw = 0.55 + 0.45 * Math.sin(v.t * 18 + colId);
+      r += 255 * tw; g += 255 * tw; b += 255 * tw;
+    }
+    return [r, g, b];
+  },
   CUSTOM3D(v) {
     return wireframeRgb(v, `custom:${v.customModel}`, v.customVertices, v.customEdges, 0.35);
   }
