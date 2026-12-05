@@ -1,0 +1,4 @@
+Contact: https://github.com/rohitprajapati487
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://rohitprajapati487.github.io/openled-studio/.well-known/security.txt
