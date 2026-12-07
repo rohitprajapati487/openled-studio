@@ -778,6 +778,43 @@ const EXTRA_EFFECTS = {
     }
     return [r, g, b];
   },
+  FIREWORKS3D(v) {
+    const isLine = v.rows <= 1;
+    const x = (v.x - 0.5) * 2;
+    const y = isLine ? 0 : (v.y - 0.5) * 2;
+    let r = 2, g = 2, b = 6;
+    for (let k = 0; k < 3; k++) {
+      const period = 1.9 + k * 0.41;
+      const phase = v.t / period + k * 0.63;
+      const id = Math.floor(phase);
+      const p = fract(phase);
+      const cx = (fract(Math.sin(id * 12.9898 + k * 78.233) * 43758.5453) - 0.5) * (isLine ? 1.6 : 1.2);
+      const cy = (fract(Math.sin(id * 93.9898 + k * 12.345) * 27183.123) - 0.5) * (isLine ? 0 : 1.0);
+      const dx = x - cx;
+      const dy = y - cy;
+      const d = isLine ? Math.abs(dx) : Math.hypot(dx, dy);
+      const radius = 0.12 + p * 1.05;
+      const ring = Math.pow(Math.max(0, 1 - Math.abs(d - radius) * 9), 2) * Math.max(0, 1 - p);
+      const trail = Math.pow(Math.max(0, 1 - Math.abs(d - radius * 0.82) * 7), 2) * Math.max(0, 1 - p) * 0.35;
+      const core = Math.max(0, 1 - d * (5 + p * 7)) * Math.max(0, 1 - p * 1.5) * 0.7;
+      const angle = isLine ? (dx < 0 ? Math.PI : 0) : Math.atan2(dy, dx);
+      const rays = Math.pow(Math.abs(Math.cos(angle * (6 + (id % 4)) + k)), 10);
+      const burst = rays * Math.pow(Math.max(0, 1 - Math.abs(d - radius * 0.92) * 6), 2) * Math.max(0, 1 - p) * 0.55;
+      const fade = Math.pow(Math.max(0, 1 - p), 1.35);
+      const col = palette(v.colors, id * 0.19 + k * 0.27 + v.t * 0.07 + p * 0.05);
+      const inten = (ring + trail + core + burst) * fade;
+      r += col[0] * inten;
+      g += col[1] * inten;
+      b += col[2] * inten;
+    }
+    const tw = fract(Math.sin((v.i + 1) * 41.3 + Math.floor(v.t * 10) * 17.1) * 43758.5453);
+    if (tw > 0.986) {
+      const s = 0.4 + 0.6 * Math.sin(v.t * 20 + v.i);
+      const sc = palette(v.colors, v.t * 0.3 + v.i * 0.01);
+      r += (140 + sc[0] * 0.35) * s; g += (140 + sc[1] * 0.35) * s; b += (140 + sc[2] * 0.35) * s;
+    }
+    return [r, g, b];
+  },
   CUSTOM3D(v) {
     return wireframeRgb(v, `custom:${v.customModel}`, v.customVertices, v.customEdges, 0.35);
   }
